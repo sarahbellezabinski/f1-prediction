@@ -24,6 +24,7 @@ import pandas as pd
 from scipy.optimize import nnls
 
 from f1model.db import connect
+from f1model import skills as S
 from f1model.skills import all_skills
 
 MIN_STARTS = 10
@@ -84,7 +85,7 @@ def _ctx_skills(ctx):
     return out
 
 
-def backtest_weights(con, pop):
+def backtest_weights(con, pop, wet_level=True):
     """NNLS weights from walk-forward skills (see module doc). None if no contexts."""
     from scripts.build_contexts import OUT, load
     res = pd.read_sql_query("""SELECT season, round, driver_id, constructor_id, position_order
@@ -92,7 +93,12 @@ def backtest_weights(con, pop):
     rows = []
     for p in sorted(OUT.glob("*.pkl")):
         s, r = map(int, p.stem.split("_"))
-        z = pd.DataFrame(_ctx_skills(load(s, r)))
+        ctx = load(s, r)
+        sk = _ctx_skills(ctx)
+        if wet_level is not None:                    # card wet = level vs teammate (not the rain bonus)
+            w, _ = S.wet_skill(con, ctx.until, relative=False)
+            sk["wet"] = dict(zip(w.driver_id, w.est))
+        z = pd.DataFrame(sk)
         z = z.loc[z.index.isin(pop)]
         z = (z - z.mean()) / z.std()                  # standardize within this context
         g = res[(res.season == s) & (res["round"] == r) & res.driver_id.isin(z.index)]

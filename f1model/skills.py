@@ -187,8 +187,14 @@ def battle_skills(con, until=None, tau_driver=TAU_DRIVER_BATTLE, opp=None, holdo
 
 
 # --------------------------------------------------------------------- wet
-def wet_skill(con, until=None, tau=0.3, s0=0.35):
-    """Wet gap to teammate minus the usual dry gap: d = w_i - w_j."""
+def wet_skill(con, until=None, tau=0.3, s0=0.35, relative=True):
+    """relative=True (simulator): wet gap to teammate minus the usual dry gap,
+    i.e. how much MORE a driver gains in the rain (added to dry pace when it
+    rains). relative=False (driver card): wet pace vs teammate itself, chained
+    through teammates like dry pace ("how good are they in the wet"), prior
+    sd 0.4% like the driver-pace spread."""
+    if not relative:
+        tau = 0.4
     dp = pd.read_sql_query("SELECT driver_id, season, kind, est FROM driver_pace", con)
     dry = {(r.driver_id, r.season, r.kind): r.est for r in dp.itertuples()}
     def dry_of(d, s, kind):
@@ -209,9 +215,9 @@ def wet_skill(con, until=None, tau=0.3, s0=0.35):
         for seg in ("q3_ms", "q2_ms", "q1_ms"):
             if pd.notna(a[seg]) and pd.notna(b[seg]):
                 da, db = dry_of(a.driver_id, s, "quali"), dry_of(b.driver_id, s, "quali")
-                if da is None or db is None:
+                if relative and (da is None or db is None):
                     break
-                diff = 100 * np.log(a[seg] / b[seg]) - (da - db)
+                diff = 100 * np.log(a[seg] / b[seg]) - ((da - db) if relative else 0.0)
                 if abs(diff) < 3:
                     obs.append((s, r, "Q", a.driver_id, b.driver_id, diff, 0.25 ** 2))
                 break
@@ -235,10 +241,10 @@ def wet_skill(con, until=None, tau=0.3, s0=0.35):
         a, b = pv.columns
         dd = (pv[a] - pv[b]).values
         da, db = dry_of(a, s, "race"), dry_of(b, s, "race")
-        if da is None or db is None:
+        if relative and (da is None or db is None):
             continue
         mad = 1.4826 * np.median(np.abs(dd - np.median(dd)))
-        obs.append((s, r, sess, a, b, np.median(dd) - (da - db),
+        obs.append((s, r, sess, a, b, np.median(dd) - ((da - db) if relative else 0.0),
                     max(mad, 0.3) ** 2 / len(dd) * 3))
     obs = pd.DataFrame(obs, columns=["season", "round", "session", "a", "b", "d", "var"])
     drivers = sorted(set(obs.a) | set(obs.b))
@@ -379,7 +385,7 @@ def all_skills(con, until=None) -> dict:
     out["tyre_mgmt"], _ = tyre_skill(con, until)
     battles, _ = battle_skills(con, until)
     out.update(battles)
-    out["wet"], _ = wet_skill(con, until)
+    out["wet"], _ = wet_skill(con, until, relative=False)      # card: wet pace vs teammate
     out["awareness"], _, _ = awareness_skill(con, until)
     out["racecraft"], _ = racecraft_skill(con, until)
     return out
