@@ -6,3 +6,4 @@ external/
 __pycache__/
 *.pyc
 data/*.pkl
+data/diag_*.csv
