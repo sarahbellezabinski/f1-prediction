@@ -147,6 +147,13 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Report: model vs market log loss / Brier per stage x market; disagreements (|diff| >= 5 pts) and who was right; hypothetical 1-unit value bets where model EV >= 5% (P/L, ROI). Model side = latest forecast made before the odds were logged, same stage.
 - Workflow per race: refresh data -> `python -m f1model.forecast 2026 23 --pre` -> `python -m f1model.odds template 2026 23` -> fill `data/odds/2026_23_pre.csv` -> `python -m f1model.odds load data/odds/2026_23_pre.csv --book NAME`; after quali repeat with stage post (`forecast 2026 23`, `template 2026 23 --stage post`); after the race `python -m f1model.odds report`.
 
+## Step 8 decisions / findings (driver swaps)
+- `f1model/swap.py`: `python -m f1model.swap 2026 swap VER RUS [--rounds 20-23] [--sims N]`, `put A B` (A takes B's seat, B out; A may be off-grid, e.g. vettel). Several ops at once.
+- Swap = edited entry list (car pace/reliability from the team, all skills/crash rate from the driver); simulated pre-quali so quali is re-simulated. Real and swapped line-ups use the same seeds/context/conditions -> difference = swap effect. Context = full fit to the last completed race (cached `cache/ctx_full_*.pkl`). Raw sim (no baseline pooling - baseline ignores the driver). Past races: rain = 1 if the race was wet; future: climatology. Sprints excluded. Season distribution = per-sim sum over races; p_most_points = share of sims where the driver tops GP points.
+- Real line-up sim vs actual 2026 GP points (23 sim races vs 22 run): VER 296 vs 296, ANT 359 vs 396, RUS 323 vs 248 (sim too high).
+- Examples (`data/step8_examples.txt`, 2000 sims): VER<->RUS: VER in Mercedes 487 pts, 17.7 wins, tops points in ~100% of sims; RUS in Red Bull 120 (Hadjar 139 in same car). NOR<->LEC: NOR in Ferrari 348 (LEC real 291), LEC in McLaren 222 (NOR real 267).
+- Caveat: swap size = Step 3 race-pace gaps, e.g. VER +0.69% vs RUS -0.14% (0.83% ~0.75 s/lap), which rest on the Red Bull teammate chain and Mercedes' drivers rating low (Step 3 note). Treat big swaps as the model's view, not fact.
+
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
 - `f1model/ingest_jolpica.py` — schedule, race/sprint results, quali, grid, status, pit stops (`--laps` also pulls Jolpica lap times; not needed). Cached in `cache/jolpica.sqlite`.
@@ -159,6 +166,8 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - `f1model/skills.py` — Step 4 skill estimates (`all_skills(con, until=)`), shared `gauss_effects` solver, crash classifier.
 - `f1model/cards.py` — Step 4 ratings/confidence/overall -> `driver_cards`, `driver_card_weights`.
 - `scripts/summarize_step4.py` — Step 4 report (`data/step4_summary.txt`).
+- `f1model/backtest.py`, `scripts/summarize_step6.py` — Step 6. `scripts/build_contexts.py` (walk-forward contexts), `scripts/tune_sim.py`, `scripts/diag_lap1.py`.
+- `f1model/forecast.py`, `f1model/odds.py` — Step 7. `f1model/swap.py` — Step 8.
 - `scripts/summarize_step1.py` — coverage / quality / cross-check report (output saved to `data/step1_summary.txt`).
 - Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking && python -m f1model.pace && python -m f1model.cards`.
 
@@ -169,4 +178,5 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Step 4 (driver cards) DONE 2026-11-30, reviewed (awareness removed; sector-line battles added).
 - Step 5 (simulator) DONE 2026-11-30 (pole-sitter issue mostly fixed, DNF hazard fixed).
 - Step 6 (backtest) DONE 2026-11-30: beats grid baseline on all scores; card weights set from it; final pooling tuned.
-- Step 7 (betting market) tooling DONE 2026-11-30, awaiting review; first forecast stored: Abu Dhabi 2026 R23 pre-quali.
+- Step 7 (betting market) tooling DONE 2026-11-30; first forecast stored: Abu Dhabi 2026 R23 pre-quali.
+- Step 8 (driver swaps) DONE 2026-11-30, awaiting review.
