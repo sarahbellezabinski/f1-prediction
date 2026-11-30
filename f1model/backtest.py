@@ -22,7 +22,7 @@ day analyses, so they would leak).
 Entry list = the race's actual starters (small leak for pre-qualifying:
 DNS / late replacements are known).
 
-usage: python -m f1model.backtest [n_sims] [SEASON ...]   -> table backtest_preds
+usage: python -m f1model.backtest [n_sims] [SEASON ...] [--baselines-only]   -> table backtest_preds
 """
 import json
 import sys
@@ -37,6 +37,11 @@ from f1model.db import connect
 from scripts.build_contexts import OUT, load
 
 POINTS_POS = 10
+# Final forecast = (1-w) * simulator + w * baseline. The simulator's tails are
+# too thin (outsiders score points / podiums 2-3x more often than it says);
+# mixing in the empirical grid table fixes most of it. w picked on 2023-24,
+# checked out-of-sample on 2025-26.
+BLEND = {"post": ("model_post", "base_grid", 0.15), "pre": ("model_pre", "base_lastrace", 0.10)}
 
 
 def results(con):
@@ -55,7 +60,7 @@ def wet_rate(con, races, season, rnd, prior_n=4.0):
     return float((c.sum() + prior_n * overall) / (len(c) + prior_n))
 
 
-def grid_table(res, season, rnd, n=20):
+def grid_table(res, season, rnd, n=24):
     """counts[g-1, p-1] of finishing position p from grid slot g, races before."""
     prev = res[(res.season < season) | ((res.season == season) & (res["round"] < rnd))]
     g = prev.grid.where(prev.grid > 0, n).clip(1, n).astype(int)
@@ -77,7 +82,7 @@ def baseline_dist(table, slots):
     """N x N position distribution for drivers starting from `slots`."""
     N = len(slots)
     s = np.clip(np.asarray(slots, int), 1, table.shape[0]) - 1
-    M = table[s][:, :N] + 1e-9
+    M = table[s][:, :N] + 1e-9            # (2026 has 22 cars: table covers 24)
     return sinkhorn(M)
 
 
@@ -85,7 +90,7 @@ def summary_from_dist(dist):
     return dict(p_win=dist[:, 0], p_pod=dist[:, :3].sum(1), p_pts=dist[:, :POINTS_POS].sum(1))
 
 
-def run(con, seasons=None, n_sims=10000):
+def run(con, seasons=None, n_sims=10000, sims=True):
     res = results(con)
     races = pd.read_sql_query("SELECT season, round, circuit_id FROM races", con)
     todo = []
@@ -106,7 +111,7 @@ def run(con, seasons=None, n_sims=10000):
         rr = res[(res.season == s) & (res["round"] == r)].set_index("driver_id").reindex(e.driver_id)
         rain = wet_rate(con, races, s, r)
         out = {}
-        for mode, grid in (("pre", None), ("post", e.grid.values)):
+        for mode, grid in (("pre", None), ("post", e.grid.values)) if sims else ():
             rs = SIM.race_setup(con, ctx, s, r, e, grid=grid, rain_prob=rain)
             pos, alive = SIM.simulate(ctx, rs, n_sims=n_sims, seed=s * 100 + r, return_raw=True)[:2]
             N = pos.shape[1]
@@ -133,9 +138,24 @@ def run(con, seasons=None, n_sims=10000):
 
 # ------------------------------------------------------------------ scoring
 def load_preds(con):
+    """Stored predictions plus the blended final_pre / final_post forecasts."""
     d = pd.read_sql_query("SELECT * FROM backtest_preds", con)
     d["dist"] = d.dist.map(lambda x: np.array(json.loads(x)))
-    return d
+    key = ["season", "round", "driver_id"]
+    extra = []
+    for mode, (m, b, w) in BLEND.items():
+        a = d[d.model == m].set_index(key)
+        bb = d[d.model == b].set_index(key).reindex(a.index)
+        if a.empty or bb.dist.isna().any():
+            continue
+        a = a.copy()
+        a["dist"] = [(1 - w) * x + w * y for x, y in zip(a.dist, bb.dist)]
+        a["p_win"] = [x[0] for x in a.dist]
+        a["p_pod"] = [x[:3].sum() for x in a.dist]
+        a["p_pts"] = [x[:POINTS_POS].sum() for x in a.dist]
+        a["model"] = f"final_{mode}"
+        extra.append(a.reset_index())
+    return pd.concat([d] + extra, ignore_index=True)
 
 
 def score(d):
@@ -173,4 +193,5 @@ def calibration(d, model, ev, bins=(0, .02, .05, .1, .2, .35, .5, .7, .9, 1.0001
 if __name__ == "__main__":
     a = sys.argv[1:]
     n = int(a[0]) if a else 10000
-    run(connect(), [int(x) for x in a[1:]] or None, n_sims=n)
+    run(connect(), [int(x) for x in a[1:] if x.isdigit()] or None, n_sims=n,
+        sims="--baselines-only" not in a)

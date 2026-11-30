@@ -1,0 +1,174 @@
+STEP 6 - walk-forward backtest: 92 races 2023-2026 (12 wet)
+Each race predicted from a context fitted only on earlier races; 10k sims.
+Lower is better for every score. win_ll = -log P(actual winner);
+pod/pts = podium / points (binary per driver); pos_ll = -log P(exact finishing position).
+final_* = 0.85/0.90 simulator + 0.15/0.10 baseline (weights chosen on 2023-24).
+
+ALL RACES
+               win_ll  win_brier  pod_brier  pod_ll  pts_brier  pts_ll  pos_ll  pos_rmse
+model                                                                                   
+final_post     1.0533     0.0248     0.0643  0.2090     0.1436  0.4495  2.5025    4.1043
+model_post     1.0329     0.0246     0.0654  0.2171     0.1461  0.4610  2.5523    4.1280
+base_grid      1.4386     0.0305     0.0699  0.2374     0.1640  0.5053  2.6568    4.4495
+final_pre      1.5095     0.0341     0.0810  0.2516     0.1590  0.4873  2.6252    4.3695
+model_pre      1.5085     0.0342     0.0817  0.2554     0.1598  0.4927  2.6459    4.3787
+base_lastrace  2.0270     0.0391     0.0957  0.3129     0.2008  0.5894  2.9049    5.0090
+
+2023
+               win_ll  win_brier  pod_brier  pod_ll  pts_brier  pts_ll  pos_ll  pos_rmse
+model                                                                                   
+final_post      0.643      0.015      0.064   0.209      0.144   0.457   2.490     4.191
+model_post      0.564      0.013      0.064   0.207      0.144   0.460   2.493     4.188
+base_grid       1.535      0.032      0.079   0.271      0.183   0.548   2.754     4.674
+final_pre       0.849      0.019      0.083   0.266      0.159   0.490   2.613     4.385
+model_pre       0.826      0.019      0.084   0.267      0.158   0.486   2.609     4.380
+base_lastrace   1.303      0.028      0.095   0.316      0.215   0.619   2.908     5.007
+
+2024
+               win_ll  win_brier  pod_brier  pod_ll  pts_brier  pts_ll  pos_ll  pos_rmse
+model                                                                                   
+final_post      1.498      0.034      0.068   0.220      0.121   0.393   2.453     3.712
+model_post      1.510      0.034      0.068   0.234      0.124   0.402   2.497     3.742
+base_grid       1.696      0.036      0.072   0.242      0.143   0.460   2.588     4.076
+final_pre       1.917      0.041      0.087   0.267      0.142   0.445   2.571     4.046
+model_pre       1.902      0.041      0.087   0.275      0.143   0.446   2.581     4.050
+base_lastrace   2.716      0.050      0.108   0.338      0.185   0.556   2.879     4.712
+
+2025
+               win_ll  win_brier  pod_brier  pod_ll  pts_brier  pts_ll  pos_ll  pos_rmse
+model                                                                                   
+final_post      0.958      0.026      0.059   0.196      0.164   0.498   2.487     4.142
+model_post      0.938      0.026      0.061   0.208      0.168   0.518   2.546     4.199
+base_grid       1.197      0.028      0.060   0.211      0.166   0.508   2.567     4.243
+final_pre       1.545      0.038      0.073   0.235      0.183   0.545   2.661     4.536
+model_pre       1.562      0.039      0.073   0.237      0.185   0.551   2.672     4.560
+base_lastrace   1.815      0.039      0.090   0.300      0.214   0.619   2.896     5.047
+
+2026
+               win_ll  win_brier  pod_brier  pod_ll  pts_brier  pts_ll  pos_ll  pos_rmse
+model                                                                                   
+final_post      1.083      0.023      0.066   0.211      0.145   0.451   2.579     4.352
+model_post      1.085      0.024      0.068   0.218      0.148   0.464   2.669     4.362
+base_grid       1.326      0.025      0.068   0.228      0.165   0.509   2.726     4.786
+final_pre       1.686      0.036      0.081   0.240      0.152   0.469   2.655     4.496
+model_pre       1.703      0.037      0.083   0.243      0.153   0.487   2.720     4.506
+base_lastrace   2.231      0.039      0.089   0.298      0.191   0.566   2.937     5.255
+
+OUT-OF-SAMPLE for the blend weights (2025-26)
+               win_ll  win_brier  pod_brier  pod_ll  pts_brier  pts_ll  pos_ll  pos_rmse
+model                                                                                   
+final_post     1.0175     0.0248     0.0627  0.2037     0.1545  0.4745  2.5333    4.2485
+model_post     1.0083     0.0250     0.0644  0.2131     0.1580  0.4910  2.6073    4.2814
+base_grid      1.2585     0.0268     0.0644  0.2196     0.1656  0.5084  2.6466    4.5223
+final_pre      1.6127     0.0373     0.0770  0.2374     0.1675  0.5073  2.6579    4.5157
+model_pre      1.6295     0.0378     0.0781  0.2399     0.1693  0.5191  2.6957    4.5333
+base_lastrace  2.0139     0.0392     0.0899  0.2988     0.2024  0.5924  2.9163    5.1522
+
+DRY
+               win_ll  win_brier  pod_brier  pod_ll  pts_brier  pts_ll  pos_ll  pos_rmse
+model                                                                                   
+final_post      1.040      0.024      0.064   0.203      0.142   0.444   2.482     4.070
+model_post      1.024      0.024      0.065   0.205      0.144   0.451   2.520     4.089
+base_grid       1.397      0.030      0.069   0.233      0.163   0.504   2.647     4.421
+final_pre       1.520      0.034      0.080   0.244      0.156   0.478   2.612     4.309
+model_pre       1.519      0.034      0.081   0.245      0.156   0.480   2.625     4.318
+base_lastrace   2.056      0.040      0.092   0.303      0.199   0.584   2.902     4.962
+
+WET
+               win_ll  win_brier  pod_brier  pod_ll  pts_brier  pts_ll  pos_ll  pos_rmse
+model                                                                                   
+final_post      1.142      0.027      0.067   0.247      0.156   0.486   2.640     4.327
+model_post      1.095      0.027      0.068   0.298      0.161   0.526   2.769     4.382
+base_grid       1.713      0.035      0.076   0.266      0.168   0.515   2.720     4.637
+final_pre       1.442      0.032      0.087   0.306      0.181   0.549   2.713     4.755
+model_pre       1.437      0.033      0.086   0.324      0.184   0.578   2.787     4.768
+base_lastrace   1.832      0.036      0.118   0.379      0.214   0.623   2.926     5.312
+
+calibration final_post win: predicted vs observed
+                 n   pred    obs
+p_win                           
+[0.0, 0.02)   1432  0.003  0.001
+[0.02, 0.05)   125  0.034  0.032
+[0.05, 0.1)     82  0.069  0.049
+[0.1, 0.2)      80  0.152  0.100
+[0.2, 0.35)     56  0.266  0.250
+[0.35, 0.5)     25  0.419  0.480
+[0.5, 0.7)      48  0.585  0.750
+[0.7, 0.9)      16  0.755  0.812
+
+calibration final_post pod: predicted vs observed
+                 n   pred    obs
+p_pod                           
+[0.0, 0.02)   1097  0.006  0.005
+[0.02, 0.05)   113  0.033  0.062
+[0.05, 0.1)    105  0.074  0.095
+[0.1, 0.2)     115  0.149  0.122
+[0.2, 0.35)     99  0.271  0.232
+[0.35, 0.5)     88  0.415  0.466
+[0.5, 0.7)     105  0.602  0.581
+[0.7, 0.9)     140  0.801  0.821
+[0.9, 1.0)       2  0.901  0.000
+
+calibration final_post pts: predicted vs observed
+                n   pred    obs
+p_pts                          
+[0.02, 0.05)  152  0.035  0.026
+[0.05, 0.1)   162  0.075  0.123
+[0.1, 0.2)    213  0.147  0.136
+[0.2, 0.35)   230  0.276  0.261
+[0.35, 0.5)   181  0.423  0.403
+[0.5, 0.7)    196  0.590  0.546
+[0.7, 0.9)    637  0.833  0.848
+[0.9, 1.0)     93  0.914  0.935
+
+calibration final_pre win: predicted vs observed
+                 n   pred    obs
+p_win                           
+[0.0, 0.02)   1221  0.002  0.000
+[0.02, 0.05)   178  0.032  0.028
+[0.05, 0.1)    174  0.071  0.069
+[0.1, 0.2)     138  0.142  0.101
+[0.2, 0.35)    101  0.270  0.317
+[0.35, 0.5)     33  0.423  0.424
+[0.5, 0.7)      19  0.541  0.789
+
+calibration final_pre pod: predicted vs observed
+                n   pred    obs
+p_pod                          
+[0.0, 0.02)   986  0.007  0.004
+[0.02, 0.05)  142  0.032  0.049
+[0.05, 0.1)    71  0.074  0.070
+[0.1, 0.2)    120  0.156  0.175
+[0.2, 0.35)   206  0.272  0.277
+[0.35, 0.5)   154  0.419  0.396
+[0.5, 0.7)    124  0.594  0.613
+[0.7, 0.9)     61  0.767  0.738
+
+calibration final_pre pts: predicted vs observed
+                n   pred    obs
+p_pts                          
+[0.0, 0.02)    38  0.017  0.000
+[0.02, 0.05)   86  0.032  0.058
+[0.05, 0.1)    99  0.076  0.071
+[0.1, 0.2)    191  0.148  0.183
+[0.2, 0.35)   325  0.283  0.289
+[0.35, 0.5)   263  0.421  0.388
+[0.5, 0.7)    174  0.583  0.506
+[0.7, 0.9)    620  0.830  0.853
+[0.9, 1.0)     68  0.916  0.882
+
+pole-sitter: P(win) mean 0.512, actual win share 0.609
+model favourite (after quali) won 0.663 of races (mean P 0.556)
+model favourite (before quali) won 0.402 of races (mean P 0.385)
+
+biggest misses after quali (lowest P given to the winner):
+  2024 R06 Miami Grand Prix             norris           grid  5  P(win) 0.017
+  2024 R21 São Paulo Grand Prix         max_verstappen   grid 17  P(win) 0.020  (wet)
+  2024 R11 Austrian Grand Prix          russell          grid  3  P(win) 0.024
+  2024 R19 United States Grand Prix     leclerc          grid  4  P(win) 0.030
+  2026 R13 Italian Grand Prix           antonelli        grid 19  P(win) 0.038
+  2026 R07 Barcelona Grand Prix         hamilton         grid  2  P(win) 0.058
+  2024 R16 Italian Grand Prix           leclerc          grid  4  P(win) 0.066
+  2026 R19 Mexico City Grand Prix       max_verstappen   grid  5  P(win) 0.077
+  2024 R14 Belgian Grand Prix           hamilton         grid  3  P(win) 0.085
+  2025 R12 British Grand Prix           norris           grid  3  P(win) 0.119  (wet)

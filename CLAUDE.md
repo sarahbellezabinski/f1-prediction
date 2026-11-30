@@ -119,14 +119,23 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Attack/defence now use battles at all 3 timing lines per lap (`overtaking.sector_opportunities`: crossing time of sector line = previous lap end + s1 (+s2)); 124k opportunities vs 40k finish-line-only; track effect per circuit x segment. Driver prior 0.3 (CV optimum 0.2-0.3 again). Reliability averaged over 5 race splits: attack ~0.55 -> ~0.66, defence ~0.52 -> ~0.46 (no gain, within noise; defence seems a weak / low-variance skill). Overall weights now: race pace .54, wet .18, quali .13, race craft .12, attack .03.
 - Surprises flagged to user: Alonso & Leclerc low defence (vs teammates), Antonelli/Lindblad very high attack/defence (low confidence), Hamilton wet only 74, Mercedes drivers low overall (Step 3 chain).
 
-## Step 5 status (IN PROGRESS — simulator works, calibration not finished)
+## Step 5 decisions / findings (simulator)
 - `f1model/sim.py`: vectorised Monte Carlo (10k sims ~3 s/race; context fit ~100 s via `build_context(con, until)`). `predict_race(con, season, round, after_quali=True, rain_prob=...)`.
 - Calibrated pieces: joint car/driver pace draw (`pace_joint`; independent car draws overstated relative uncertainty), quali surprise shifts race pace (QUALI_BETA 0.33, one-step-ahead 2023-26, corr 0.25), empirical lap-1 gains per grid slot, failed-pass follow gaps (71% stay, next gap 0.38+0.42*gap), dirty air 0.10% within 2 s, covering the undercut, SC restart spacing 0.5-1.2 s.
 - Realism vs real 2026 (context fitted to R21, i.e. leaky — mechanics check only): positions moved 2.84 vs 2.96 OK; pass conversion 14% vs 15.5% OK; battles 269 vs 206/race (high); DNFs 3.3 vs 4.3 (low); **pole-sitter wins 45% vs 67-68% real (2025 & 2026) — main open issue**. Ablations: no single feature explains it (SC +6pts, pit timing +6pts, quali evidence -8pts if removed). Next: compare P(lead after lap 1) and P(win | led lap 1) sim vs real (real 2022-26 pole leads lap 1 ~72%), then fix; then Step 6.
 - Pole-sitter investigation (session 2, 2025-26 dry races): real pole leads lap 1 75% / sim 70% (OK). Lap-1 gaps were a flat 0.45 s -> now resampled from history by position (real ~1.1 s P1-P2, ~0.5 s midfield); fixes early laps (lap-1 leader still leads at lap 5: sim 93% = real 92.5%). On-track lead passes sim 0.70 vs real 0.64/race (OK). Remaining loss was pit cycle + mean pace: model's race pace ranks the pole-sitter fastest in only 54% of races (e.g. Verstappen 2025 poles ranked 3rd but won).
 - Walk-forward contexts cached: `python -m scripts.build_contexts W N SEASONS` -> `cache/ctx/<s>_<r>.pkl` (~65 s each; 2025-26 built). Tuning: `python -m scripts.tune_sim NAME=VAL,...` (win LL, podium Brier, position LL on dry races).
 - Tuned (40 dry races 2025-26): QUALI_BETA 0.33 -> 0.6; front-runner (grid <= 6) pit-timing sd 0.03 (measured 0.058; also proxies protecting track position). Win LL 1.103 -> ~0.99, podium Brier 0.0665 -> 0.0653, position LL 2.561 -> 2.563. Simulated pole win 46% -> 53% (real 67.5%, SE ~7%). Higher beta (1.0-1.5) improves win LL further but hurts position LL / podium Brier -> not adopted. Stronger undercut-cover rule: no effect. Small sample: re-check in Step 6 on 2023-24 too.
+- DNFs: per-lap hazard now compounds to the per-race rate (was ~10% short). Walk-forward DNFs/race: 2025 sim 2.10 vs real 2.12; 2026 3.60 vs 3.91 (model slow to learn worse new-rules reliability). Battles/race still high (269 vs 206) - not fixed.
 - Weather: `f1model/weather.py` (Open-Meteo forecast + archived forecasts). Hosts are allowed in the personal cloud environment "f1-prediction" (created for this repo) but NOT in the session that built Step 5 — start new sessions on "f1-prediction".
+
+## Step 6 decisions / findings (backtest)
+- `f1model/backtest.py`: 92 races 2023-26, 10k sims, pre- and post-quali, from walk-forward contexts -> table `backtest_preds`; report `python -m scripts.summarize_step6` -> `data/step6_summary.txt`. `--baselines-only` recomputes baselines without sims.
+- Baselines: grid = empirical P(finish | grid slot) from earlier races (2018+, add-one, Sinkhorn-balanced; table covers 24 slots for 22-car 2026); lastrace = same table on previous race's finishing order (pre-quali baseline).
+- Rain in backtest = circuit wet-race climatology (shrunk, prior 4 races): archived Open-Meteo "forecasts" are near-same-day analyses (2025 Australia = 1.0) and would leak. Entry list = actual starters (small pre-quali leak).
+- Raw simulator tails too thin (drivers given <5% scored points/podium 2-3x more often). Fix: final = (1-w) sim + w baseline, w post 0.15 / pre 0.10 chosen on 2023-24; on 2025-26 out-of-sample improves podium Brier, points, position LL; win LL ~flat.
+- Results (all races, final_post vs base_grid): win LL 1.053 vs 1.439, podium Brier 0.0643 vs 0.0699, points Brier 0.144 vs 0.164, position LL 2.50 vs 2.66, exp-pos RMSE 4.10 vs 4.45. Beats baseline in every season (2025 podium/points only marginally) and in wet races. Pre-quali final beats lastrace baseline everywhere and even the post-quali grid baseline on points/position.
+- Remaining: favourites under-confident (P(win) 0.5-0.7 -> won 75%; pole P(win) 0.51 vs 0.61 real) -> QUALI_BETA higher helps win LL but hurts positions; consider a front-of-grid-specific term. Card overall weights still provisional (Step 4 said: set from Step 6).
 
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
@@ -148,4 +157,5 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Step 2 (track types + overtaking difficulty) DONE 2026-11-30, reviewed.
 - Step 3 (core pace model) DONE 2026-11-30, reviewed; then 2018-2021 added (see above).
 - Step 4 (driver cards) DONE 2026-11-30, reviewed (awareness removed; sector-line battles added).
-- Step 5 (simulator) IN PROGRESS — see "Step 5 status".
+- Step 5 (simulator) DONE 2026-11-30 (pole-sitter issue mostly fixed, DNF hazard fixed).
+- Step 6 (backtest) DONE 2026-11-30, awaiting review: beats grid baseline on all scores.
