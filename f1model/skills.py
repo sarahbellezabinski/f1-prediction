@@ -85,6 +85,7 @@ def pace_skill(con, kind):
 
 # ---------------------------------------------------------- tyre management
 TYRE_PRACTICE = False      # add practice long runs as extra stints (see scripts/tune_tyres.py)
+TYRE_RACE_WEIGHT = 1.0     # relative weight of a race stint vs a practice long run
 
 
 def _stint_slopes(c, min_laps, min_span):
@@ -121,7 +122,7 @@ def practice_long_runs(con, until=None, min_laps=6):
     return l
 
 
-def tyre_obs(con, until=None, min_laps=8, min_span=6, practice=None, race=True):
+def tyre_obs(con, until=None, min_laps=8, min_span=6, practice=None, race=True, race_weight=None):
     """Per-stint degradation slopes (%/lap of tyre age) with their noise."""
     practice = TYRE_PRACTICE if practice is None else practice
     teams = _teams(con)
@@ -144,7 +145,11 @@ def tyre_obs(con, until=None, min_laps=8, min_span=6, practice=None, race=True):
     obs["grp"] = (obs.season.astype(str) + "-" + obs["round"].astype(str) + "-" + obs.session
                   + "-" + obs.compound)
     obs["car"] = obs.team + "-" + obs.season.astype(str)
-    return obs[obs.slope.abs() < 0.5]                      # broken stints
+    obs = obs[obs.slope.abs() < 0.5].copy()                # broken stints
+    rw = TYRE_RACE_WEIGHT if race_weight is None else race_weight
+    if rw != 1.0:                                          # race stints count less (traffic, strategy)
+        obs.loc[obs.session == "R", "se"] = obs.loc[obs.session == "R", "se"] / np.sqrt(rw)
+    return obs
 
 
 def tyre_fit(obs, tau_d=0.015, tau_c=0.03):

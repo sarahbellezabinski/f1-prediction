@@ -73,9 +73,14 @@ def predictive(con, obs, pop, every=2):
 def main():
     con = connect()
     pop = C.population(con)
-    variants = {"race stints (current)": S.tyre_obs(con, practice=False),
-                "race + practice long runs": S.tyre_obs(con, practice=True)}
-    variants["practice long runs only"] = S.tyre_obs(con, practice=True, race=False)
+    import sys
+    if "--weights" in sys.argv:
+        variants = {f"race x{w} + practice": S.tyre_obs(con, practice=True, race_weight=w)
+                    for w in (0.5, 0.25, 0.1)}
+    else:
+        variants = {"race stints (current)": S.tyre_obs(con, practice=False),
+                    "race + practice long runs": S.tyre_obs(con, practice=True)}
+        variants["practice long runs only"] = S.tyre_obs(con, practice=True, race=False)
     print(f"{'variant':30s} {'stints':>7s} {'reliab.':>8s} {'R2 alone':>9s} {'weight':>7s} {'R2 all':>7s}")
     for name, obs in variants.items():
         rel = reliability(obs, pop)
