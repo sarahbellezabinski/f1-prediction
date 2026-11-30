@@ -51,7 +51,9 @@ DIRTY_AIR = 0.10
 DIRTY_AIR_GAP = 2.0
 WET_NOISE_MULT = 2.0
 PIT_SD = 0.09            # sd of pit timing as a share of race distance
-PIT_SD_TOP, PIT_TOP_GRID = 0.06, 6   # front-runners' stops are tighter (real 2022-26: sd 0.058 top-6 vs 0.10 all)
+# front-runners' stops are tighter (real 2022-26 first stops: sd 0.058 top-6 grid vs 0.10 all);
+# 0.03 tuned walk-forward (2025-26) - also stands in for teams protecting track position
+PIT_SD_TOP, PIT_TOP_GRID = 0.03, 6
 PACE_SCALE = 1.0         # diagnostic: scales pace uncertainty
 LAP1_CRASH_SHARE = 0.25  # share of a driver's race crash risk that falls on lap 1
 
@@ -576,7 +578,9 @@ def quali_surprise(con, fq: P.Fit, season, rnd, drivers, teams):
     return (s - s.mean()).reindex(drivers)
 
 
-QUALI_BETA = 0.33        # race-pace shift per 1% quali surprise (one-step-ahead, 2023-26)
+# race-pace shift per 1% quali surprise. Lap-time regression gave 0.33; tuned on race
+# results walk-forward 2025-26 (scripts/tune_sim.py): 0.6 best for podium Brier/position LL
+QUALI_BETA = 0.6
 QUALI_VAR_KEEP = 0.85    # share of race-pace variance left after seeing qualifying
 
 
