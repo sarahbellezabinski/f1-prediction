@@ -210,48 +210,6 @@ def track_table(con, until):
 
 
 # --------------------------------------------------------------- race setup
-def pace_components(f: P.Fit, rows: pd.DataFrame):
-    """Car mean/sd per team and driver mean/sd, from the race-pace fit.
-    Car part = latest car state + track-type effect; uncertainty grows with
-    the random-walk drift since the last data point (as in P.predict)."""
-    h = f.hyper
-    meta = f.meta.set_index(["season", "round"])
-    car_keys, drv_keys = {}, {}
-    for k in f.index:
-        (car_keys if k[0] == "car" else drv_keys if k[0] == "drv" else {}).setdefault(k[1], []).append(k)
-    cars, drivers = {}, {}
-    for r in rows.itertuples(index=False):
-        team = P.lineage(r.constructor_id)
-        if team not in cars:
-            ttype = meta.track_type.get((r.season, r.round), "unknown")
-            ids, var = [], 0.0
-            ks = [k for k in car_keys.get(team, []) if (k[2], k[3]) <= (r.season, r.round)]
-            if ks:
-                last = max(ks, key=lambda k: (k[2], k[3]))
-                ids.append(f.index[last])
-                var += (h.tau_drift ** 2 * max(r.round - last[3], 0) if last[2] == r.season
-                        else (h.sd_carry_reset if r.season in h.reset_seasons else h.sd_carry) ** 2)
-            else:
-                var += h.sd_new ** 2
-            tk = ("type", team, r.season, ttype)
-            if tk in f.index:
-                ids.append(f.index[tk])
-            else:
-                var += h.tau_type ** 2
-            ids = np.array(ids, int)
-            m = f.mean[ids].sum() if len(ids) else 0.0
-            v = var + (f.cov[np.ix_(ids, ids)].sum() if len(ids) else 0.0)
-            cars[team] = (m, np.sqrt(v))
-        ds = [k for k in drv_keys.get(r.driver_id, []) if k[2] <= r.season]
-        if ds:
-            last = max(ds, key=lambda k: k[2])
-            i = f.index[last]
-            drivers[r.driver_id] = (f.mean[i], np.sqrt(f.cov[i, i] + h.tau_driver_step ** 2 * (r.season - last[2])))
-        else:
-            drivers[r.driver_id] = (0.0, h.tau_driver)
-    return cars, drivers
-
-
 @dataclass
 class RaceSetup:
     season: int
@@ -615,6 +573,9 @@ def pace_joint(f: P.Fit, rows: pd.DataFrame):
                   else (h.sd_carry_reset if r.season in h.reset_seasons else h.sd_carry) ** 2)
         else:
             v += h.sd_new ** 2
+            fid = P.field_car_ids(f, r.season, r.round, car_keys)   # new team: average car
+            if fid:
+                A[i, fid] += 1.0 / len(fid)
         tk = ("type", team, r.season, ttype)
         if tk in f.index:
             A[i, f.index[tk]] = 1

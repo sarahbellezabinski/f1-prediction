@@ -392,6 +392,27 @@ def driver_table(f: Fit, season: int, min_obs: int = 5) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------- prediction
+def field_car_ids(f: Fit, season: int, rnd: int, car_keys: dict = None) -> list:
+    """Parameter indices of every current team's latest car state up to
+    (season, rnd). A brand-new team's car is predicted as the average of these
+    (the overall car level is not pinned to 0 in the fit - it drifts with the
+    event effects - so 0 is NOT an average car; in 2026 it was ~4.8% faster
+    than the field and made the new Cadillac favourite before it had data)."""
+    if car_keys is None:
+        car_keys = {}
+        for k in f.index:
+            if k[0] == "car":
+                car_keys.setdefault(k[1], []).append(k)
+    ids = []
+    for team, ks in car_keys.items():
+        ks = [k for k in ks if (k[2], k[3]) <= (season, rnd)]
+        if ks:
+            last = max(ks, key=lambda k: (k[2], k[3]))
+            if last[2] >= season - 1:
+                ids.append(f.index[last])
+    return ids
+
+
 def predict(f: Fit, rows: pd.DataFrame) -> pd.DataFrame:
     """Predict pace (relative, % - lower = faster) and its sd for upcoming
     (season, round, driver_id, constructor_id) rows, using only what the fit
@@ -424,6 +445,8 @@ def predict(f: Fit, rows: pd.DataFrame) -> pd.DataFrame:
                 var += (h.sd_carry_reset if r.season in h.reset_seasons else h.sd_carry) ** 2
         else:
             var += h.sd_new ** 2
+            fid = field_car_ids(f, r.season, r.round, car_keys)
+            mean += float(np.mean(f.mean[fid])) if fid else 0.0
         tk = ("type", team, r.season, ttype)
         if tk in f.index:
             ids.append(f.index[tk])
@@ -440,7 +463,7 @@ def predict(f: Fit, rows: pd.DataFrame) -> pd.DataFrame:
         else:
             var += h.tau_driver ** 2
         ids = np.array(ids, dtype=int)
-        mean = f.mean[ids].sum() if len(ids) else 0.0
+        mean += f.mean[ids].sum() if len(ids) else 0.0
         var += f.cov[np.ix_(ids, ids)].sum() if len(ids) else 0.0
         out.append((mean, np.sqrt(var)))
     res = rows.copy()
