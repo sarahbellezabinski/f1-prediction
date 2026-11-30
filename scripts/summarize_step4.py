@@ -23,7 +23,7 @@ cards["name"] = cards.driver_id.map(names)
 c26 = cards[cards.driver_id.isin(grid.driver_id)]
 conf_short = {"High": "", "Medium": "~", "Low": "?"}
 
-print("=== Overall weights (PROVISIONAL, final weights come from the Step 6 backtest) ===")
+print("=== Overall weights (Step 6: walk-forward 2023-26, skills estimated before each race) ===")
 print("  " + ", ".join(f"{LABELS[s]} {v:.2f}" for s, v in zip(w.skill, w.weight)))
 
 print("\n=== 2026 grid driver cards (rating 50-99; ~ = medium confidence, ? = low) ===")

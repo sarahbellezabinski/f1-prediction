@@ -10,10 +10,12 @@ rel = 1 - sd^2 / true_var, with true_var = var(estimates) + mean(sd^2) over
 the population (shrunk estimates understate the true spread). High >= 0.6,
 Medium 0.3-0.6, Low < 0.3.
 
-Overall: weighted sum of standardized skills. Weights (PROVISIONAL until
-the Step 6 backtest) = non-negative least squares of teammate finishing-
-position difference on teammate skill differences, races 2022-2026. This
-is in-sample, so it describes rather than validates.
+Overall: weighted sum of standardized skills. Weights (Step 6) = non-
+negative least squares of teammate finishing-position difference on
+teammate skill differences, where every skill is the walk-forward estimate
+from the context fitted before that race (scripts.build_contexts, races
+2023-2026) -- i.e. how much each skill *predicts* results it has not seen.
+Falls back to the in-sample fit if no contexts are cached.
 
 Usage: python -m f1model.cards
 """
@@ -71,6 +73,50 @@ def overall_weights(con, z: pd.DataFrame):
     return pd.Series(w, index=z.columns), pd.Series(coef, index=z.columns), r2, len(y)
 
 
+def _ctx_skills(ctx):
+    """Skill estimates (+ = better) held by a walk-forward context."""
+    out = {}
+    for k, f in (("quali_pace", ctx.fq), ("race_pace", ctx.fr)):
+        d = f.driver().sort_values("season").groupby("driver_id").tail(1)
+        out[k] = dict(zip(d.driver_id, -d.est))
+    out.update(tyre_mgmt=ctx.tyre, attack=ctx.attack, defence=ctx.defence, wet=ctx.wet,
+               racecraft=ctx.craft)
+    return out
+
+
+def backtest_weights(con, pop):
+    """NNLS weights from walk-forward skills (see module doc). None if no contexts."""
+    from scripts.build_contexts import OUT, load
+    res = pd.read_sql_query("""SELECT season, round, driver_id, constructor_id, position_order
+        FROM results WHERE session_type='race' AND status <> 'Did not start'""", con)
+    rows = []
+    for p in sorted(OUT.glob("*.pkl")):
+        s, r = map(int, p.stem.split("_"))
+        z = pd.DataFrame(_ctx_skills(load(s, r)))
+        z = z.loc[z.index.isin(pop)]
+        z = (z - z.mean()) / z.std()                  # standardize within this context
+        g = res[(res.season == s) & (res["round"] == r) & res.driver_id.isin(z.index)]
+        for _, t in g.groupby("constructor_id"):
+            if len(t) != 2:
+                continue
+            a, b = t.iloc[0], t.iloc[1]
+            diff = (z.loc[a.driver_id] - z.loc[b.driver_id]).fillna(0)[SKILLS].values
+            rows.append((b.position_order - a.position_order, *diff))
+    if not rows:
+        return None
+    arr = np.array(rows)
+    y, X = arr[:, 0], arr[:, 1:]
+    coef, _ = nnls(X, y)
+    r2 = 1 - np.sum((y - X @ coef) ** 2) / np.sum(y ** 2)
+    single = {}                                       # each skill on its own
+    for j, k in enumerate(SKILLS):
+        c, _ = nnls(X[:, [j]], y)
+        single[k] = 1 - np.sum((y - X[:, j] * c[0]) ** 2) / np.sum(y ** 2)
+    w = coef / coef.sum() if coef.sum() > 0 else np.full(len(coef), 1 / len(coef))
+    return (pd.Series(w, index=SKILLS), pd.Series(coef, index=SKILLS), r2, len(y),
+            pd.Series(single))
+
+
 def build_cards(con, skills: dict):
     pop = population(con)
     est = pd.DataFrame({k: skills[k].set_index("driver_id").est for k in SKILLS})
@@ -86,7 +132,13 @@ def build_cards(con, skills: dict):
         sd.loc[miss, k] = spread[k] * 1.0
         n.loc[miss, k] = 0
     z = (est - mu) / spread
-    w, raw_coef, r2, n_pairs = overall_weights(con, z.loc[z.index.isin(pop)])
+    bt = backtest_weights(con, pop)
+    if bt is not None:
+        w, raw_coef, r2, n_pairs, single = bt
+        source = "walk-forward 2023-26"
+    else:
+        w, raw_coef, r2, n_pairs = overall_weights(con, z.loc[z.index.isin(pop)])
+        single, source = None, "in-sample (provisional)"
     est["overall"] = (z * w).sum(axis=1)
     sd["overall"] = np.sqrt(((sd / spread) ** 2 * w ** 2).sum(axis=1))
     rows = []
@@ -104,7 +156,8 @@ def build_cards(con, skills: dict):
             "reliability": rel.values.round(2), "confidence": confidence(rel.values),
             "in_population": est.index.isin(pop)}))
     cards = pd.concat(rows, ignore_index=True)
-    meta = dict(weights=w, raw_coef=raw_coef, r2=r2, n_pairs=n_pairs, pop_size=len(pop))
+    meta = dict(weights=w, raw_coef=raw_coef, r2=r2, n_pairs=n_pairs, pop_size=len(pop),
+                source=source, single_r2=single)
     return cards, meta
 
 
@@ -116,9 +169,12 @@ def main():
     pd.DataFrame({"skill": meta["weights"].index, "weight": meta["weights"].values,
                   "raw_coef": meta["raw_coef"].values}).to_sql(
         "driver_card_weights", con, if_exists="replace", index=False)
-    print(f"population: {meta['pop_size']} drivers; overall weights from {meta['n_pairs']} "
-          f"teammate pairs (R^2 {meta['r2']:.3f}):")
+    print(f"population: {meta['pop_size']} drivers; overall weights ({meta['source']}) from "
+          f"{meta['n_pairs']} teammate pairs (R^2 {meta['r2']:.3f}):")
     print("  " + ", ".join(f"{LABELS[k]} {v:.2f}" for k, v in meta["weights"].items()))
+    if meta["single_r2"] is not None:
+        print("  single-skill R^2: " + ", ".join(
+            f"{LABELS[k]} {v:.3f}" for k, v in meta["single_r2"].items()))
     return cards, meta
 
 
