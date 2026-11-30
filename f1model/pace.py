@@ -72,8 +72,12 @@ class Hyper:
 
 # Tuned by one-step-ahead prediction (fit on races before r, predict r) over
 # every 3rd race 2023-26, coordinate search; see CLAUDE.md Step 3 notes.
-HYPER_Q = Hyper(tau_drift=0.08, sd_carry=0.20, tau_type=0.05, tau_driver_step=0.05)
-HYPER_R = Hyper(tau_drift=0.04, sd_carry=0.35, tau_type=0.05, tau_driver_step=0.20)
+# Track-specific terms (scripts/tune_pace.py, one-step-ahead): team x circuit x era
+# 0.1 helps quali (RMSE 0.3813 -> 0.3778) and race (0.4790 -> 0.4766); driver x
+# circuit 0.1 helps race (-> 0.4725 with both) but hurts quali, so race only.
+HYPER_Q = Hyper(tau_drift=0.08, sd_carry=0.20, tau_type=0.05, tau_driver_step=0.05, tau_circ=0.10)
+HYPER_R = Hyper(tau_drift=0.04, sd_carry=0.35, tau_type=0.05, tau_driver_step=0.20,
+                tau_circ=0.10, tau_dcirc=0.10)
 
 
 # ------------------------------------------------------------------ helpers
