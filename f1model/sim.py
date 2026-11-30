@@ -596,10 +596,12 @@ def quali_surprise(con, fq: P.Fit, season, rnd, drivers, teams):
 QUALI_BETA = 0.6
 QUALI_VAR_KEEP = 0.85    # share of race-pace variance left after seeing qualifying
 # This weekend's practice (scripts/practice_signal.py, slopes fitted on 2023-24):
-# share of the practice surprise that shows up in quali / race pace, and in race
-# pace once qualifying is known. Correlations 0.2-0.4 in every season 2023-26.
+# share of the practice surprise that shows up in quali / race pace. Correlations
+# 0.2-0.4 in every season 2023-26. Backtest: improves every pre-quali score in both
+# 2023-24 and 2025-26 (win LL 1.505 -> 1.465); after quali it adds nothing (quali
+# already carries it; 0.10 slightly worse), so FP_BETA_POST = 0.
 USE_PRACTICE = True
-FP_BETA_QUALI, FP_BETA_RACE, FP_BETA_POST = 0.17, 0.155, 0.10
+FP_BETA_QUALI, FP_BETA_RACE, FP_BETA_POST = 0.17, 0.155, 0.0
 
 
 def pace_design(f: P.Fit, rows: pd.DataFrame):
