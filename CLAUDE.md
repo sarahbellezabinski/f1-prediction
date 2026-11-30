@@ -139,6 +139,14 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Pre-quali favourite 2025-26 over-confident (P 0.32, won 0.24) - open.
 - Card overall weights now from walk-forward skills (cards.backtest_weights, 903 teammate pairs 2023-26, R^2 0.129): quali .47, race pace .32, tyres .11, attack .07, wet .03, defence 0, race craft 0. Bootstrap (by race): quali .29-.62, race pace .13-.49 always > 0; tyres > 0 in 94%, attack 84%, wet 64%, race craft 25%, defence 19%. The in-sample wet .18 / race craft .12 were overfit. Biggest card moves: Hadjar 81->94, Albon 86->79, Alonso 92->89.
 
+## Step 7 decisions / findings (betting market)
+- No free historical odds -> nothing to compare yet; tooling is ready and the comparison grows as odds are logged. Nothing fabricated.
+- `f1model/forecast.py`: stores timestamped forecasts (same recipe as backtest final_pre/final_post) in table `forecasts` AND appends to committed `data/forecasts/forecasts.csv`. Post-quali grid from the qualifying table (`--grid VER=6,HAM=0` for penalties / pit lane). Rain: Open-Meteo forecast within 16 days (uncalibrated max hourly precip probability), else circuit climatology.
+- `f1model/odds.py`: odds in any format (2.5, 5/2, +150, evens); markets win/podium/points; name matching by code/surname/number. Stored in table `odds` AND committed `data/odds/odds_log.csv`. New container: `python -m f1model.odds restore` after the data rebuild.
+- De-margining: power method by default (removes more margin from long shots = favourite-longshot bias), `--method mult` = plain normalisation. Partial podium/points markets: unquoted drivers' model probability subtracted from the places target.
+- Report: model vs market log loss / Brier per stage x market; disagreements (|diff| >= 5 pts) and who was right; hypothetical 1-unit value bets where model EV >= 5% (P/L, ROI). Model side = latest forecast made before the odds were logged, same stage.
+- Workflow per race: refresh data -> `python -m f1model.forecast 2026 23 --pre` -> `python -m f1model.odds template 2026 23` -> fill `data/odds/2026_23_pre.csv` -> `python -m f1model.odds load data/odds/2026_23_pre.csv --book NAME`; after quali repeat with stage post (`forecast 2026 23`, `template 2026 23 --stage post`); after the race `python -m f1model.odds report`.
+
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
 - `f1model/ingest_jolpica.py` — schedule, race/sprint results, quali, grid, status, pit stops (`--laps` also pulls Jolpica lap times; not needed). Cached in `cache/jolpica.sqlite`.
@@ -161,3 +169,4 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Step 4 (driver cards) DONE 2026-11-30, reviewed (awareness removed; sector-line battles added).
 - Step 5 (simulator) DONE 2026-11-30 (pole-sitter issue mostly fixed, DNF hazard fixed).
 - Step 6 (backtest) DONE 2026-11-30: beats grid baseline on all scores; card weights set from it; final pooling tuned.
+- Step 7 (betting market) tooling DONE 2026-11-30, awaiting review; first forecast stored: Abu Dhabi 2026 R23 pre-quali.
