@@ -84,33 +84,71 @@ def pace_skill(con, kind):
 
 
 # ---------------------------------------------------------- tyre management
-def tyre_skill(con, until=None, min_laps=8, min_span=6):
-    """Degradation slope (%/lap of tyre age) per stint, vs the car via a
-    team-season term and vs the conditions via a race x compound term."""
-    laps = _upto(P._race_laps(con), until)
-    laps = laps[laps.session == "R"]
+TYRE_PRACTICE = False      # add practice long runs as extra stints (see scripts/tune_tyres.py)
+
+
+def _stint_slopes(c, min_laps, min_span):
+    rows = []
+    for (drv, stint, comp), st in c.groupby(["driver_id", "stint", "compound"]):
+        if len(st) < min_laps or st.tyre_life.max() - st.tyre_life.min() < min_span:
+            continue
+        x = st.tyre_life.values - st.tyre_life.mean()
+        b = (x @ (st.y.values - st.y.mean())) / (x @ x)
+        res = st.y.values - st.y.mean() - b * x
+        se = np.sqrt(res @ res / (len(st) - 2) / (x @ x)) * 1.5   # autocorrelation
+        rows.append((drv, comp, b, se, len(st)))
+    return rows
+
+
+def practice_long_runs(con, until=None, min_laps=6):
+    """Long runs from FP1-3: dry-compound stints of consecutive push laps
+    (within 107% of the stint median, no pit in/out, not deleted),
+    y = 100*ln(lap time) fuel-corrected by laps run in the stint."""
+    l = _upto(pd.read_sql_query("""SELECT season, round, session, driver_id, lap, lap_time,
+            compound, tyre_life, stint, track_status, COALESCE(deleted,0) deleted,
+            (pit_in_time IS NOT NULL OR pit_out_time IS NOT NULL) pit
+        FROM ti_laps WHERE session IN ('FP1','FP2','FP3') AND driver_id IS NOT NULL
+          AND lap_time IS NOT NULL AND compound IN ('SOFT','MEDIUM','HARD')""", con), until)
+    wet = P.wet_sessions(con)
+    l = l[[(s_, r_, x) not in wet for s_, r_, x in zip(l.season, l["round"], l.session)]]
+    l = l[(l.pit == 0) & (l.deleted == 0) & (l.track_status.fillna("1") == "1") & l.tyre_life.notna()]
+    med = l.groupby(["season", "round", "session", "driver_id", "stint"]).lap_time.transform("median")
+    l = l[l.lap_time < 1.07 * med]
+    n = l.groupby(["season", "round", "session", "driver_id", "stint"]).lap.transform("size")
+    l = l[n >= min_laps].sort_values(["season", "round", "session", "driver_id", "lap"]).copy()
+    l["k"] = l.groupby(["season", "round", "session", "driver_id", "stint"]).cumcount()
+    l["y"] = 100 * np.log(l.lap_time) - P.FUEL_PER_LAP * l.k
+    return l
+
+
+def tyre_obs(con, until=None, min_laps=8, min_span=6, practice=None, race=True):
+    """Per-stint degradation slopes (%/lap of tyre age) with their noise."""
+    practice = TYRE_PRACTICE if practice is None else practice
     teams = _teams(con)
     rows = []
-    for (s, r), g in laps.groupby(["season", "round"]):
-        c = P.clean_race_laps(g, min_gap=1.5)
-        if c is None:
-            continue
-        for (drv, stint, comp), st in c.groupby(["driver_id", "stint", "compound"]):
-            if len(st) < min_laps or st.tyre_life.max() - st.tyre_life.min() < min_span:
+    if race:
+        laps = _upto(P._race_laps(con), until)
+        laps = laps[laps.session == "R"]
+        for (s, r), g in laps.groupby(["season", "round"]):
+            c = P.clean_race_laps(g, min_gap=1.5)
+            if c is None:
                 continue
-            x = st.tyre_life.values - st.tyre_life.mean()
-            b = (x @ (st.y.values - st.y.mean())) / (x @ x)
-            res = st.y.values - st.y.mean() - b * x
-            se = np.sqrt(res @ res / (len(st) - 2) / (x @ x)) * 1.5   # autocorrelation
-            rows.append((s, r, drv, comp, b, se, len(st)))
-    obs = pd.DataFrame(rows, columns=["season", "round", "driver_id", "compound", "slope", "se", "n"])
-    obs = obs.merge(teams[teams.session == "R"][["season", "round", "driver_id", "team"]],
-                    on=["season", "round", "driver_id"], how="left").dropna(subset=["team"])
-    obs["grp"] = obs.season.astype(str) + "-" + obs["round"].astype(str) + "-" + obs.compound
+            rows += [(s, r, "R", *x) for x in _stint_slopes(c, min_laps, min_span)]
+    if practice:
+        fp = practice_long_runs(con, until)
+        for (s, r, sess), g in fp.groupby(["season", "round", "session"]):
+            rows += [(s, r, sess, *x) for x in _stint_slopes(g, 6, 5)]
+    obs = pd.DataFrame(rows, columns=["season", "round", "session", "driver_id", "compound", "slope", "se", "n"])
+    tm = teams[teams.session == "R"][["season", "round", "driver_id", "team"]]
+    obs = obs.merge(tm, on=["season", "round", "driver_id"], how="left").dropna(subset=["team"])
+    obs["grp"] = (obs.season.astype(str) + "-" + obs["round"].astype(str) + "-" + obs.session
+                  + "-" + obs.compound)
     obs["car"] = obs.team + "-" + obs.season.astype(str)
-    obs = obs[obs.slope.abs() < 0.5]                      # broken stints
+    return obs[obs.slope.abs() < 0.5]                      # broken stints
+
+
+def tyre_fit(obs, tau_d=0.015, tau_c=0.03):
     ref = obs.season.max()
-    tau_d, tau_c = 0.015, 0.03
     s0 = 0.03
     for _ in range(2):                                     # estimate extra noise s0
         eff, _, resid = gauss_effects(obs, obs.slope, obs.se ** 2 + s0 ** 2, fe=["grp"],
@@ -120,7 +158,15 @@ def tyre_skill(con, until=None, min_laps=8, min_span=6):
     d = eff["driver_id"]
     n = obs.groupby("driver_id").size()
     return pd.DataFrame({"driver_id": d.level, "est": -d["mean"], "sd": d.sd, "prior_sd": tau_d,
-                         "n": d.level.map(n).values}), obs
+                         "n": d.level.map(n).values})
+
+
+def tyre_skill(con, until=None, min_laps=8, min_span=6, practice=None):
+    """Degradation slope (%/lap of tyre age) per stint, vs the car via a
+    team-season term and vs the conditions via a race x session x compound
+    term; optionally with practice long runs as extra stints."""
+    obs = tyre_obs(con, until, min_laps, min_span, practice)
+    return tyre_fit(obs), obs
 
 
 # ---------------------------------------------------------- attack/defence
