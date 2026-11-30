@@ -33,7 +33,8 @@ def load_laps(con):
                l.pit_in_time IS NOT NULL AS pit_in, l.pit_out_time IS NOT NULL AS pit_out,
                l.track_status
         FROM ti_laps l JOIN races r USING (season, round)
-        WHERE l.session IN ('R','S') AND l.driver_code IS NOT NULL""", con)
+        WHERE l.session IN ('R','S') AND l.driver_code IS NOT NULL
+          AND l.season >= 2022""", con)   # current car era only
 
 
 def race_pace(g):

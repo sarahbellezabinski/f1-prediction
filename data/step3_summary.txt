@@ -1,169 +1,179 @@
 === 1. Car strength, season average (% vs field avg, + = faster) ===
 
 -- quali
-season         2022  2023  2024  2025  2026
-team                                       
-Mercedes       0.14  0.04  0.14  0.19  0.95
-Ferrari        0.69  0.20  0.23  0.08  0.81
-McLaren       -0.07  0.01  0.37  0.53  0.79
-Red Bull       0.52  0.23  0.15 -0.04  0.57
-RB/AlphaTauri -0.21 -0.06 -0.05 -0.04  0.25
-Alpine        -0.09 -0.11 -0.21 -0.20  0.17
-Sauber/Audi   -0.01 -0.04 -0.29 -0.19  0.13
-Haas          -0.11 -0.15 -0.13 -0.13 -0.16
-Williams      -0.54 -0.13 -0.17 -0.13 -0.49
-Cadillac        NaN   NaN   NaN   NaN -1.50
-Aston Martin  -0.31  0.02 -0.04 -0.07 -1.52
+season                     2018  2019  2020  2021  2022  2023  2024  2025  2026
+team                                                                           
+Mercedes                   1.14  1.07  1.17  0.82  0.25  0.14  0.24  0.28  1.04
+Ferrari                    1.12  0.83  0.03  0.21  0.70  0.22  0.26  0.13  0.86
+McLaren                   -0.36 -0.06 -0.01  0.12 -0.19 -0.10  0.26  0.41  0.67
+Red Bull                   0.45  0.36  0.19  0.41  0.52  0.22  0.15 -0.05  0.56
+RB/AlphaTauri/Toro Rosso  -0.35 -0.12  0.03  0.18 -0.20 -0.07 -0.07 -0.05  0.24
+Alpine/Renault            -0.22 -0.14  0.01 -0.09 -0.06 -0.11 -0.20 -0.20  0.16
+Sauber/Alfa/Audi          -0.50 -0.11 -0.59 -0.34 -0.00 -0.03 -0.28 -0.23  0.09
+Haas                       0.01 -0.21 -0.67 -0.96 -0.19 -0.20 -0.17 -0.13 -0.16
+Williams                  -1.07 -1.40 -0.44 -0.31 -0.55 -0.12 -0.16 -0.12 -0.48
+Cadillac                    NaN   NaN   NaN   NaN   NaN   NaN   NaN   NaN -1.48
+Aston Martin/Racing Point -0.21 -0.21  0.29 -0.05 -0.29  0.04 -0.02 -0.05 -1.51
 
 -- race
-season         2022  2023  2024  2025  2026
-team                                       
-Mercedes       0.88  0.53  0.70  0.64  1.80
-Ferrari        0.98  0.40  0.74  0.48  1.35
-McLaren       -0.42  0.01  0.66  0.82  1.09
-Red Bull       0.92  0.68  0.40  0.13  0.76
-RB/AlphaTauri -0.51 -0.23 -0.25 -0.08  0.13
-Sauber/Audi   -0.10 -0.31 -0.56 -0.33  0.02
-Alpine        -0.20 -0.25 -0.71 -0.83 -0.13
-Haas          -0.34 -0.55 -0.22 -0.19 -0.61
-Williams      -0.75 -0.35 -0.45 -0.19 -0.96
-Aston Martin  -0.45  0.08 -0.33 -0.45 -1.58
-Cadillac        NaN   NaN   NaN   NaN -1.88
+season                     2018  2019  2020  2021  2022  2023  2024  2025  2026
+team                                                                           
+Mercedes                   1.35  1.59  1.47  1.30  0.86  0.50  0.67  0.62  1.78
+Ferrari                    1.21  1.13 -0.05  0.21  0.91  0.34  0.69  0.44  1.30
+McLaren                   -0.40 -0.23 -0.06  0.07 -0.49 -0.05  0.60  0.75  1.02
+Red Bull                   0.87  0.80  0.74  0.91  0.77  0.56  0.32  0.09  0.73
+RB/AlphaTauri/Toro Rosso  -0.53 -0.20 -0.07  0.11 -0.48 -0.23 -0.27 -0.09  0.11
+Sauber/Alfa/Audi          -0.58 -0.44 -0.58 -0.30  0.05 -0.19 -0.46 -0.30  0.05
+Alpine/Renault            -0.18 -0.04  0.15 -0.11 -0.09 -0.20 -0.67 -0.81 -0.11
+Haas                      -0.28 -0.91 -1.06 -1.48 -0.42 -0.57 -0.22 -0.17 -0.59
+Williams                  -1.10 -1.54 -0.85 -0.70 -0.80 -0.37 -0.46 -0.22 -0.99
+Aston Martin/Racing Point -0.32 -0.16  0.30 -0.01 -0.31  0.21 -0.21 -0.33 -1.46
+Cadillac                    NaN   NaN   NaN   NaN   NaN   NaN   NaN   NaN -1.84
 
 === 2. 2026 car development (race pace at selected rounds; sd at last round) ===
 
 -- quali
-round             1     4     8    12    16    20    21  sd_last
-team                                                            
-Mercedes       1.26  1.07  1.04  0.88  0.79  0.82  0.86     0.56
-McLaren        0.86  0.81  0.85  0.90  0.73  0.64  0.66     0.56
-Ferrari        0.84  0.82  0.95  0.81  0.80  0.62  0.54     0.56
-Red Bull       0.46  0.51  0.61  0.61  0.65  0.52  0.51     0.55
-RB/AlphaTauri  0.18  0.12  0.39  0.29  0.14  0.38  0.42     0.56
-Alpine        -0.02  0.16  0.03  0.30  0.21  0.23  0.27     0.56
-Sauber/Audi    0.17  0.14  0.22  0.19 -0.06  0.10  0.06     0.56
-Haas           0.06 -0.03 -0.18 -0.24 -0.19 -0.25 -0.25     0.56
-Williams      -0.36 -0.27 -0.49 -0.70 -0.56 -0.45 -0.39     0.56
-Aston Martin  -1.62 -1.71 -2.15 -1.61 -0.96 -1.05 -1.13     0.56
-Cadillac      -1.83 -1.62 -1.26 -1.42 -1.55 -1.55 -1.55     0.56
+round                         1     4     8    12    16    20    21  sd_last
+team                                                                        
+Mercedes                   1.34  1.15  1.13  0.97  0.88  0.92  0.96     0.66
+Ferrari                    0.89  0.87  1.00  0.86  0.86  0.68  0.60     0.66
+McLaren                    0.74  0.69  0.73  0.78  0.62  0.53  0.55     0.66
+Red Bull                   0.45  0.50  0.60  0.60  0.65  0.52  0.51     0.65
+RB/AlphaTauri/Toro Rosso   0.18  0.13  0.39  0.29  0.12  0.35  0.39     0.66
+Alpine/Renault            -0.02  0.15  0.03  0.30  0.20  0.22  0.26     0.65
+Sauber/Alfa/Audi           0.12  0.10  0.18  0.14 -0.10  0.06  0.02     0.66
+Haas                       0.05 -0.03 -0.19 -0.24 -0.19 -0.25 -0.25     0.66
+Williams                  -0.36 -0.26 -0.49 -0.69 -0.55 -0.44 -0.38     0.66
+Aston Martin/Racing Point -1.61 -1.70 -2.14 -1.60 -0.95 -1.04 -1.11     0.66
+Cadillac                  -1.79 -1.60 -1.25 -1.41 -1.54 -1.54 -1.54     0.66
 
 -- race
-round             1     4     8    12    16    20    22  sd_last
-team                                                            
-Mercedes       1.94  1.91  1.88  1.79  1.71  1.69  1.70     0.60
-Ferrari        1.32  1.33  1.39  1.38  1.33  1.32  1.32     0.59
-McLaren        1.13  1.14  1.14  1.11  1.04  1.04  1.06     0.62
-Red Bull       0.63  0.69  0.78  0.80  0.81  0.80  0.80     0.57
-RB/AlphaTauri  0.06  0.05  0.11  0.14  0.16  0.18  0.18     0.57
-Sauber/Audi    0.01  0.01  0.03  0.03  0.02  0.03  0.04     0.59
-Alpine        -0.07 -0.07 -0.14 -0.15 -0.13 -0.17 -0.18     0.58
-Haas          -0.57 -0.61 -0.68 -0.64 -0.58 -0.58 -0.58     0.57
-Williams      -0.81 -0.81 -0.93 -1.02 -1.02 -1.04 -1.05     0.59
-Aston Martin  -1.76 -1.75 -1.70 -1.55 -1.45 -1.40 -1.40     0.62
-Cadillac      -1.89 -1.88 -1.87 -1.88 -1.87 -1.88 -1.90     0.57
+round                         1     4     8    12    16    20    22  sd_last
+team                                                                        
+Mercedes                   1.92  1.89  1.86  1.78  1.69  1.67  1.68     0.70
+Ferrari                    1.27  1.28  1.34  1.33  1.28  1.27  1.27     0.69
+McLaren                    1.06  1.07  1.06  1.04  0.97  0.97  0.99     0.72
+Red Bull                   0.60  0.66  0.75  0.77  0.78  0.77  0.77     0.67
+RB/AlphaTauri/Toro Rosso   0.04  0.04  0.09  0.12  0.14  0.17  0.17     0.67
+Sauber/Alfa/Audi           0.04  0.03  0.05  0.05  0.05  0.05  0.06     0.69
+Alpine/Renault            -0.05 -0.06 -0.12 -0.13 -0.12 -0.15 -0.16     0.68
+Haas                      -0.54 -0.59 -0.65 -0.62 -0.56 -0.56 -0.55     0.67
+Williams                  -0.85 -0.84 -0.97 -1.05 -1.06 -1.07 -1.09     0.69
+Aston Martin/Racing Point -1.65 -1.63 -1.58 -1.43 -1.33 -1.28 -1.28     0.71
+Cadillac                  -1.84 -1.84 -1.83 -1.84 -1.83 -1.84 -1.86     0.66
 
 === 3. 2026 track-type effects (race pace; + = car better than its usual on this type) ===
-track_type     high_speed  medium_speed  mixed  slow_twisty  street_straights
-team                                                                         
-Alpine               0.01          0.00  -0.01        -0.03              0.02
-Aston Martin        -0.08         -0.01   0.04         0.06             -0.00
-Cadillac            -0.00         -0.01  -0.01        -0.01              0.02
-Ferrari              0.00          0.02  -0.00         0.00             -0.03
-Haas                -0.01         -0.03   0.02         0.01              0.02
-McLaren              0.00         -0.00   0.03        -0.01             -0.02
-Mercedes             0.03          0.02  -0.02        -0.01             -0.01
-RB/AlphaTauri        0.03         -0.01  -0.02         0.01             -0.01
-Red Bull            -0.01          0.02  -0.01        -0.00              0.01
-Sauber/Audi          0.02         -0.01  -0.01         0.01             -0.01
-Williams             0.01          0.00  -0.01        -0.02              0.01
+track_type                 high_speed  medium_speed  mixed  slow_twisty  street_straights
+team                                                                                     
+Alpine/Renault                   0.01          0.00  -0.01        -0.03              0.02
+Aston Martin/Racing Point       -0.08         -0.01   0.04         0.06             -0.00
+Cadillac                        -0.00         -0.01  -0.01        -0.01              0.02
+Ferrari                          0.00          0.02  -0.00         0.00             -0.03
+Haas                            -0.01         -0.03   0.02         0.01              0.02
+McLaren                          0.00         -0.00   0.03        -0.01             -0.02
+Mercedes                         0.03          0.02  -0.02        -0.01             -0.01
+RB/AlphaTauri/Toro Rosso         0.03         -0.01  -0.02         0.01             -0.01
+Red Bull                        -0.01          0.02  -0.01        -0.00              0.01
+Sauber/Alfa/Audi                 0.02         -0.01  -0.01         0.01             -0.01
+Williams                         0.01          0.00  -0.01        -0.02              0.01
 
 === 4. Driver pace skill 2026 (vs average driver, + = faster, ± = 1 sd) ===
     driver  quali  q_sd  q_n  race  r_sd  r_n   avg
-Verstappen   0.37  0.11   53  0.65  0.22   22  0.51
-    Norris   0.09  0.15   57  0.36  0.33   20  0.22
-     Gasly   0.07  0.10   48  0.29  0.24   21  0.18
-    Hadjar   0.17  0.11   44  0.12  0.22   20  0.15
-     Sainz   0.18  0.12   30  0.11  0.26   23  0.14
-    Alonso   0.10  0.13   22  0.17  0.32   16  0.13
-   Leclerc   0.17  0.12   55  0.05  0.27   21  0.11
-   Bearman   0.02  0.11   31  0.15  0.22   21  0.08
-   Piastri  -0.03  0.15   56  0.07  0.33   20  0.02
-  Hamilton   0.10  0.12   56 -0.06  0.27   24  0.02
- Antonelli   0.09  0.14   54 -0.06  0.29   22  0.02
-     Pérez   0.05  0.12   18 -0.02  0.27   20  0.01
-     Albon  -0.03  0.11   25  0.02  0.26   21 -0.00
-Hülkenberg   0.01  0.13   37 -0.02  0.26   17 -0.01
-   Russell   0.06  0.14   57 -0.16  0.29   22 -0.05
-  Lindblad   0.04  0.12   47 -0.19  0.22   19 -0.07
- Colapinto  -0.17  0.11   42  0.03  0.24   23 -0.07
-    Lawson  -0.02  0.11   43 -0.13  0.21   22 -0.08
- Bortoleto  -0.05  0.13   37 -0.11  0.26   20 -0.08
-      Ocon  -0.14  0.11   27 -0.04  0.22   20 -0.09
-    Stroll  -0.25  0.13   18 -0.08  0.32   14 -0.17
-   Tsunoda  -0.11  0.11    3 -0.33  0.24    3 -0.22
-    Bottas  -0.16  0.13   18 -0.40  0.27   17 -0.28
+Verstappen   0.38  0.09   53  0.69  0.22   22  0.53
+    Norris   0.21  0.12   57  0.43  0.33   20  0.32
+     Gasly   0.08  0.10   48  0.27  0.24   21  0.17
+    Hadjar   0.18  0.10   44  0.15  0.22   20  0.17
+     Sainz   0.17  0.10   30  0.15  0.26   23  0.16
+   Piastri   0.08  0.12   56  0.15  0.33   20  0.11
+   Leclerc   0.12  0.10   55  0.10  0.26   21  0.11
+   Bearman   0.03  0.10   31  0.13  0.22   21  0.08
+    Alonso   0.09  0.11   22  0.05  0.32   16  0.07
+  Hamilton   0.05  0.10   56 -0.01  0.26   24  0.02
+     Albon  -0.03  0.10   25  0.06  0.26   21  0.01
+Hülkenberg   0.05  0.11   37 -0.04  0.26   17  0.01
+     Pérez   0.04  0.10   18 -0.05  0.27   20 -0.00
+ Antonelli   0.00  0.11   54 -0.04  0.28   22 -0.02
+    Lawson  -0.01  0.10   43 -0.11  0.21   22 -0.06
+  Lindblad   0.03  0.11   48 -0.17  0.22   19 -0.07
+ Bortoleto  -0.01  0.12   37 -0.13  0.26   20 -0.07
+ Colapinto  -0.17  0.10   42  0.02  0.24   23 -0.08
+   Russell  -0.03  0.11   57 -0.14  0.28   22 -0.09
+      Ocon  -0.14  0.10   27 -0.06  0.22   20 -0.10
+   Tsunoda  -0.10  0.10    3 -0.30  0.24    3 -0.20
+    Stroll  -0.27  0.11   18 -0.20  0.32   14 -0.23
+    Bottas  -0.17  0.11   18 -0.44  0.27   17 -0.31
 
 === 5. Driver skill history (quali / race) ===
 
 -- quali (drivers with >= 3 seasons)
-season      2022  2023  2024  2025  2026
-name                                    
-Verstappen  0.46  0.45  0.49  0.43  0.37
-Sainz       0.18  0.15  0.18  0.12  0.18
-Leclerc     0.26  0.25  0.23  0.17  0.17
-Alonso      0.11  0.10  0.09  0.05  0.10
-Hamilton    0.17  0.14  0.11  0.07  0.10
-Norris      0.15  0.11  0.12  0.06  0.09
-Gasly       0.06  0.04  0.09  0.06  0.07
-Russell     0.16  0.15  0.18  0.14  0.06
-Pérez       0.12  0.08  0.07   NaN  0.05
-Hülkenberg   NaN  0.05  0.04 -0.03  0.01
-Lawson       NaN -0.10 -0.07 -0.08 -0.02
-Albon       0.05  0.02  0.03 -0.00 -0.03
-Piastri      NaN -0.01 -0.01 -0.04 -0.03
-Ocon        0.04  0.01 -0.05 -0.14 -0.14
-Bottas     -0.06 -0.11 -0.09   NaN -0.16
-Colapinto    NaN   NaN -0.11 -0.19 -0.17
-Stroll     -0.18 -0.19 -0.17 -0.23 -0.25
-Magnussen  -0.09 -0.11 -0.11   NaN   NaN
-Ricciardo  -0.11 -0.13 -0.15   NaN   NaN
-Tsunoda     0.03  0.01 -0.00 -0.09   NaN
-Zhou       -0.30 -0.31 -0.33   NaN   NaN
+season      2018  2019  2020  2021  2022  2023  2024  2025  2026
+name                                                            
+Verstappen  0.46  0.50  0.52  0.57  0.47  0.46  0.49  0.44  0.38
+Norris       NaN  0.16  0.22  0.33  0.27  0.22  0.23  0.18  0.21
+Sainz       0.12  0.17  0.20  0.24  0.17  0.13  0.16  0.11  0.17
+Leclerc     0.20  0.22  0.25  0.31  0.25  0.23  0.20  0.12  0.12
+Alonso     -0.03   NaN   NaN  0.09  0.07  0.07  0.07  0.03  0.09
+Piastri      NaN   NaN   NaN   NaN   NaN  0.10  0.10  0.08  0.08
+Gasly      -0.00  0.03  0.10  0.19  0.08  0.04  0.09  0.06  0.08
+Hülkenberg  0.09  0.07   NaN   NaN   NaN  0.09  0.08  0.02  0.05
+Hamilton    0.08  0.07  0.09  0.15  0.07  0.04  0.02  0.01  0.05
+Pérez      -0.01  0.02  0.07  0.12  0.10  0.06  0.06   NaN  0.04
+Lawson       NaN   NaN   NaN   NaN   NaN -0.10 -0.07 -0.07 -0.01
+Russell      NaN -0.11 -0.03  0.05  0.04  0.04  0.09  0.05 -0.03
+Albon        NaN  0.02  0.04   NaN  0.04  0.02  0.02 -0.01 -0.03
+Ocon        0.02   NaN  0.02  0.10  0.02  0.00 -0.06 -0.13 -0.14
+Bottas     -0.11 -0.06 -0.02 -0.01 -0.07 -0.12 -0.10   NaN -0.17
+Colapinto    NaN   NaN   NaN   NaN   NaN   NaN -0.12 -0.19 -0.17
+Stroll     -0.15 -0.15 -0.11 -0.07 -0.17 -0.20 -0.19 -0.25 -0.27
+Giovinazzi   NaN -0.06 -0.01  0.10   NaN   NaN   NaN   NaN   NaN
+Grosjean    0.00  0.01  0.02   NaN   NaN   NaN   NaN   NaN   NaN
+Latifi       NaN   NaN -0.53 -0.44 -0.52   NaN   NaN   NaN   NaN
+Magnussen  -0.06 -0.02  0.01   NaN -0.02 -0.06 -0.06   NaN   NaN
+Ricciardo   0.17  0.15  0.13  0.09 -0.00 -0.07 -0.10   NaN   NaN
+Räikkönen  -0.13 -0.10 -0.10 -0.07   NaN   NaN   NaN   NaN   NaN
+Tsunoda      NaN   NaN   NaN -0.05 -0.03 -0.01 -0.00 -0.08   NaN
+Vettel      0.00 -0.01 -0.04  0.00 -0.03   NaN   NaN   NaN   NaN
+Zhou         NaN   NaN   NaN   NaN -0.31 -0.32 -0.34   NaN   NaN
 
 -- race (drivers with >= 3 seasons)
-season      2022  2023  2024  2025  2026
-name                                    
-Verstappen  0.40  0.47  0.64  0.70  0.65
-Norris      0.36  0.40  0.36  0.20  0.36
-Gasly       0.12  0.25  0.27  0.26  0.29
-Alonso      0.20  0.27  0.21  0.07  0.17
-Sainz       0.02 -0.00  0.08 -0.04  0.11
-Piastri      NaN -0.01  0.07  0.14  0.07
-Leclerc     0.21  0.12  0.13  0.05  0.05
-Colapinto    NaN   NaN  0.17 -0.04  0.03
-Albon       0.10  0.12  0.05  0.10  0.02
-Hülkenberg   NaN -0.03 -0.01 -0.05 -0.02
-Pérez       0.13  0.14  0.03   NaN -0.02
-Ocon        0.03  0.02 -0.02 -0.08 -0.04
-Hamilton    0.06 -0.07 -0.07 -0.16 -0.06
-Stroll     -0.09  0.02 -0.03 -0.05 -0.08
-Russell    -0.06 -0.08 -0.10 -0.15 -0.16
-Bottas     -0.03 -0.23 -0.25   NaN -0.40
-Magnussen  -0.17 -0.21 -0.14   NaN   NaN
-Ricciardo  -0.09  0.03 -0.11   NaN   NaN
-Tsunoda    -0.13 -0.13 -0.25 -0.40   NaN
-Zhou       -0.32 -0.21 -0.34   NaN   NaN
+season      2018  2019  2020  2021  2022  2023  2024  2025  2026
+name                                                            
+Verstappen  0.52  0.58  0.60  0.68  0.57  0.59  0.72  0.74  0.69
+Norris       NaN  0.13  0.22  0.45  0.44  0.46  0.42  0.27  0.43
+Gasly      -0.20 -0.16  0.05  0.21  0.10  0.21  0.24  0.23  0.27
+Sainz       0.05  0.14  0.21  0.20  0.10  0.06  0.13 -0.01  0.15
+Piastri      NaN   NaN   NaN   NaN   NaN  0.05  0.14  0.20  0.15
+Leclerc    -0.02  0.06  0.11  0.28  0.28  0.19  0.19  0.09  0.10
+Albon        NaN -0.02  0.00   NaN  0.14  0.14  0.07  0.13  0.06
+Alonso     -0.10   NaN   NaN  0.02  0.08  0.14  0.09 -0.05  0.05
+Colapinto    NaN   NaN   NaN   NaN   NaN   NaN  0.17 -0.06  0.02
+Hamilton    0.10  0.07  0.07  0.18  0.09 -0.04 -0.04 -0.12 -0.01
+Hülkenberg -0.07 -0.13   NaN   NaN   NaN -0.02 -0.01 -0.07 -0.04
+Pérez       0.06  0.14  0.25  0.28  0.27  0.26  0.11   NaN -0.05
+Ocon       -0.01   NaN -0.05 -0.02 -0.07 -0.03 -0.05 -0.11 -0.06
+Russell      NaN -0.10  0.03 -0.00 -0.05 -0.06 -0.07 -0.14 -0.14
+Stroll      0.00 -0.16 -0.16 -0.23 -0.24 -0.12 -0.16 -0.17 -0.20
+Bottas     -0.13 -0.11 -0.16 -0.20 -0.19 -0.36 -0.34   NaN -0.44
+Giovinazzi   NaN -0.14 -0.10 -0.05   NaN   NaN   NaN   NaN   NaN
+Grosjean    0.13  0.14  0.30   NaN   NaN   NaN   NaN   NaN   NaN
+Latifi       NaN   NaN -0.27 -0.30 -0.53   NaN   NaN   NaN   NaN
+Magnussen   0.21  0.12  0.11   NaN -0.09 -0.18 -0.13   NaN   NaN
+Ricciardo   0.12  0.13  0.15  0.06 -0.02  0.05 -0.09   NaN   NaN
+Räikkönen   0.03  0.00 -0.10 -0.03   NaN   NaN   NaN   NaN   NaN
+Tsunoda      NaN   NaN   NaN -0.20 -0.17 -0.14 -0.23 -0.37   NaN
+Vettel      0.13  0.10 -0.15  0.01  0.03   NaN   NaN   NaN   NaN
+Zhou         NaN   NaN   NaN   NaN -0.46 -0.33 -0.44   NaN   NaN
 
 === 6. Teammate check 2026 quali: raw median gap vs model skill gap ===
         team         A          B  n  raw_median_gap(+ = A faster)  model_skill_A_minus_B
       alpine Colapinto      Gasly 21                         -0.53                  -0.25
-aston_martin    Alonso     Stroll 19                          0.36                   0.36
+aston_martin    Alonso     Stroll 19                          0.36                   0.35
         audi Bortoleto Hülkenberg 21                         -0.21                  -0.06
     cadillac    Bottas      Pérez 21                         -0.12                  -0.21
      ferrari  Hamilton    Leclerc 21                         -0.01                  -0.07
         haas   Bearman       Ocon 17                          0.37                   0.16
      mclaren    Norris    Piastri 21                          0.16                   0.12
     mercedes Antonelli    Russell 21                          0.24                   0.03
-          rb  Lindblad     Lawson 17                         -0.02                   0.07
+          rb  Lindblad     Lawson 17                         -0.02                   0.04
     red_bull    Hadjar Verstappen 15                         -0.13                  -0.20
     williams     Albon      Sainz 20                         -0.24                  -0.20

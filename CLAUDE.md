@@ -7,7 +7,7 @@ Predict F1 race outcomes as calibrated probabilities (win, podium, points, finis
 - FastF1 (Python library): lap-by-lap timing, positions, tyre compounds/stint info, telemetry (speed, throttle), session data for practice, qualifying, race.
 - Jolpica API (Ergast successor): historical results, qualifying, grid, finishing status (DNF reasons).
 - Open-Meteo: race-day weather forecasts (mainly rain probability, also temperature).
-- Seasons: 2022–2026 to start. 2026 is a major regulation reset.
+- Seasons: 2018–2026 (2018–2021 added after Step 3 review to strengthen teammate chains). 2022 and 2026 are major regulation resets.
 - Store everything in a local SQLite database. Cache FastF1 downloads.
 
 ## Core principles
@@ -95,6 +95,15 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Track-type effects help quali only slightly and race not at all -> kept small (tau 0.05).
 - Tested faster skill change for young drivers (young_step) -> no improvement, left off. Consequence: fast-improving youngsters (Antonelli 2026) lag in ratings.
 - Car/driver split for Red Bull rests on Verstappen's teammates (Pérez, Tsunoda, Lawson, Hadjar); Mercedes drivers all rate below-average in race pace, so Mercedes' car absorbs it.
+
+## 2018–2021 extension (after Step 3 review)
+- Why: driver-pair levels were weakly anchored (e.g. McLaren linked to the field only via Ricciardo 2022), so shrinkage pulled strong pairs toward average and credited the car. Older seasons add links (Norris–Sainz, Ricciardo–Verstappen/Hülkenberg, Russell–Latifi, Hamilton–Bottas, Leclerc–Vettel, Gasly–Albon/Kvyat...).
+- Effect: pair-level sd down 10–22% (McLaren 0.144->0.117). One-step-ahead error neutral for 2023–25, better for 2026 quali (0.429->0.414). Norris quali 0.09->0.21, Piastri -0.03->+0.08.
+- Not added: pre-2018 (no lap data; mostly helps veterans; old data says little about today). Could add quali-only 2014–17 if the backtest shows veterans misplaced.
+- Data notes: 2018 Australia has no timing in the archive (Jolpica results/quali only). 2021 "Sprint Qualifying" folders are sprint races (loaded as S). Canada 2018 (flag shown early, official = lap 68) and Belgium 2021 (1 counted lap) differ from archive lap counts — real-world quirks.
+- Track features still from 2022–25 cars; pre-2022-only circuits mapped via circuits shared with 2022–25 and assigned to the nearest existing type (clusters unchanged). Istanbul: no dry quali -> track_type unknown. 2020 Sakhir GP (outer loop) shares circuit_id 'bahrain'.
+- Overtaking difficulty still fitted on 2022+ only (older cars: much worse dirty air).
+- Pace: lineage force_india/racing_point->aston_martin, toro_rosso->rb, renault->alpine; reset_seasons=(2022, 2026). Driver skill step is small (quali 0.05/season), so historical ratings of veterans are smoothed toward their recent level.
 
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).

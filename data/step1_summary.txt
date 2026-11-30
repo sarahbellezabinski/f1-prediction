@@ -1,6 +1,10 @@
 
 ======== 1. Coverage per season ======================================
  season  gp_scheduled  gp_run  jol_results  jol_quali  jol_sprint  jol_pit  ti_race  ti_quali  ti_fp_sessions  ti_sprint_sessions
+   2018            21      21           21         21           0       21       20        20              60                   0
+   2019            21      21           21         21           0       21       21        21              62                   0
+   2020            17      17           17         17           0       17       17        17              46                   0
+   2021            22      22           22         22           3       21       22        22              62                   3
    2022            22      22           22         22           3       22       22        22              63                   3
    2023            22      22           22         22           6       22       22        22              54                  12
    2024            24      24           24         24           6       24       24        24              60                  12
@@ -8,31 +12,35 @@
    2026            23      22           22         22           6       22       22        22              54                  12
 
 ======== Row counts ==================================================
-  races                  115
-  results              2,874
-  qualifying           2,317
-  pitstops             4,264
-  ti_sessions            570
-  ti_laps            313,382
-  ti_track_status      5,456
-  ti_rcm              30,131
-  ti_weather          56,803
-  ti_drivers          11,550
-  laps by session type: {'FP1': 53651, 'FP2': 46521, 'FP3': 33063, 'Q': 36817, 'R': 127049, 'S': 10513, 'SQ': 5768}
+  races                  196
+  results              4,554
+  qualifying           3,934
+  pitstops             6,842
+  ti_sessions            963
+  ti_laps            534,621
+  ti_track_status      8,871
+  ti_rcm              45,585
+  ti_weather          95,839
+  ti_drivers          19,386
+  laps by session type: {'FP1': 92008, 'FP2': 93353, 'FP3': 56726, 'Q': 60770, 'R': 214321, 'S': 11675, 'SQ': 5768}
 
 ======== 2. Gaps / data quality (race + quali laps) ==================
 session   laps  pct_no_time  pct_no_compound  pct_no_tyre_age  pct_no_track_status  pct_no_position  pct_unlinked_driver  pct_not_accurate
-    FP1  53651         20.8              1.3              0.3                  0.3            100.0                 5.60              37.0
-    FP2  46521         18.5              4.2              0.1                  0.0            100.0                 0.06              35.1
-    FP3  33063         23.9              0.1              0.1                  0.1            100.0                 0.00              44.3
-      Q  36817         31.4              0.1              0.0                  0.0            100.0                 0.00              57.2
-      R 127049          0.3              0.8              1.1                  0.0              0.2                 0.00              14.1
-      S  10513          8.3              0.1              0.1                  0.0              0.2                 0.00              14.8
+    FP1  92008         19.7              2.0              1.0                  1.6            100.0                 4.49              37.0
+    FP2  93353         15.9              3.1              0.1                  1.0            100.0                 0.03              33.4
+    FP3  56726         23.1              0.6              0.4                  1.3            100.0                 0.00              44.3
+      Q  60770         31.6              0.3              0.3                  1.7            100.0                 0.00              58.1
+      R 214321          0.3              0.6              0.9                  0.6              0.2                 0.00              14.4
+      S  11675          8.2              0.1              0.1                  0.0              0.2                 0.00              14.2
      SQ   5768         28.6              0.2              0.2                  0.2            100.0                 0.00              50.0
   (no time / no position in FP and quali is expected: in/out laps have no time, and positions only exist in races)
 
 Race/sprint sessions with >5% missing compound or >10% missing lap time/status:
  season  round session  pct_no_compound  pct_no_time  pct_no_status
+   2018      3       R              2.0          0.0           51.0
+   2018     11       R              2.0          0.0           44.0
+   2021     12       R            100.0         67.0            0.0
+   2021     14       S              0.0         12.0            0.0
    2022     11       R             23.0          0.0            0.0
    2023      4       S              0.0         24.0            0.0
    2023     12       S              0.0         28.0            0.0
@@ -46,6 +54,7 @@ Race/sprint sessions with >5% missing compound or >10% missing lap time/status:
 
 Known data issues (data_flags):
  season  round session          issue                         detail
+   2021     12       R  tyre_data_gap    60 of 60 laps lack compound
    2022     11       R  tyre_data_gap 299 of 1324 laps lack compound
    2023     11     FP1 no_driver_code                       130 laps
    2025      6       R  tyre_data_gap 446 of 1005 laps lack compound
@@ -54,56 +63,67 @@ Known data issues (data_flags):
 
 Drivers in lap data not linked to a Jolpica driver_id (FP1 reserve drivers expected):
  season driver_code driver_number  laps
+   2018         GIO            36   154
+   2018         NOR            47   150
    2026         HER            25   142
+   2018         LAT            34   136
+   2019         LAT            40   135
    2023         NaN           NaN   130
+   2020         KUB            88   122
    2026         FOR            67   104
    2026         BRO            46    99
    2025         HIR            50    98
    2026         CRA            34    97
    2022         SAR            45    96
+   2018         KUB            40    88
    2022         KUB            88    81
    2025         ARO            61    79
-   2026         VES            72    76
-   2025         LIN            36    74
-   2025         BRO            46    69
-   2026         BEG            38    68
-   2026         IWA            36    68
-   2025         IWA            40    59
 
 ======== 3. Cross-check: archive vs official (Jolpica) ===============
-  driver-races compared: 2,322
-  lap count matches exactly: 98.6%   within 1 lap: 99.8%
-  finishers whose on-road (last-lap) position == official classified position: 85.0%  (n=1973)
+  driver-races compared: 3,942
+  lap count matches exactly: 96.8%   within 1 lap: 98.4%
+  finishers whose on-road (last-lap) position == official classified position: 85.9%  (n=3332)
     (differences are mostly post-race time penalties; both are kept)
-  driver-races with >1 lap mismatch: 5
- season  round  driver_id  jol_laps  ti_laps  jol_pos  ti_last_pos       status
-   2024     21 hulkenberg         0       30       20         18.0 Disqualified
-   2025      2    leclerc         0       56       18          5.0 Disqualified
-   2025      2   hamilton         0       56       19          6.0 Disqualified
-   2025      2      gasly         0       56       20         11.0 Disqualified
-   2025      4 hulkenberg         0       57       20         15.0 Disqualified
-  quali best lap: archive vs official within 0.01s: 99.6% (n=2254)
+  driver-races with >1 lap mismatch: 62
+ season  round      driver_id  jol_laps  ti_laps  jol_pos  ti_last_pos   status
+   2018      1         vettel        58        0        1          NaN Finished
+   2018      1       hamilton        58        0        2          NaN Finished
+   2018      1      raikkonen        58        0        3          NaN Finished
+   2018      1      ricciardo        58        0        4          NaN Finished
+   2018      1         alonso        58        0        5          NaN Finished
+   2018      1 max_verstappen        58        0        6          NaN Finished
+   2018      1     hulkenberg        58        0        7          NaN Finished
+   2018      1         bottas        58        0        8          NaN Finished
+   2018      1      vandoorne        58        0        9          NaN Finished
+   2018      1          sainz        58        0       10          NaN Finished
+   2018      1          perez        58        0       11          NaN Finished
+   2018      1           ocon        58        0       12          NaN Finished
+  quali best lap: archive vs official within 0.01s: 99.7% (n=3827)
 
 ======== 4. Finishing status (DNF reasons) ===========================
                s    n
- Finished/Lapped 1973
-         Retired  239
+ Finished/Lapped 3332
+         Retired  247
+       Collision   77
+        Accident   35
+          Engine   31
+Collision damage   29
+          Brakes   20
    Did not start   18
-Collision damage   14
-        Accident   11
-    Disqualified   10
-       Collision   10
-          Engine    7
-      Power Unit    6
-      Hydraulics    4
-         Gearbox    4
-        Withdrew    3
-       Undertray    3
-  Water pressure    2
-      Water leak    2
+      Power Unit   16
+    Disqualified   16
+         Gearbox   15
+      Suspension   10
+      Power loss    8
+      Hydraulics    8
+           Wheel    7
 
 ======== 5. Safety cars / VSC / red flags per season (races) =========
  season  races  races_with_sc  races_with_vsc  races_with_red
+   2018     20             12              11               0
+   2019     21              9               7               0
+   2020     17             12               6               3
+   2021     22             13               7               6
    2022     22             16              15               3
    2023     22             13              10               4
    2024     24              9               8               3
@@ -112,6 +132,30 @@ Collision damage   14
 
 ======== 6. Wet sessions (rain recorded, or intermediate/wet tyres used) 
  season  round                      race_name session  pct_laps_raining  pct_laps_inter_wet
+   2018      4          Azerbaijan Grand Prix       Q              18.0                 0.0
+   2018      5             Spanish Grand Prix       Q              90.0                 0.0
+   2018      5             Spanish Grand Prix       R              85.0                 0.0
+   2018      6              Monaco Grand Prix       R              13.0                 0.0
+   2018      8              French Grand Prix       Q              39.0                 0.0
+   2018     11              German Grand Prix       R              21.0                 3.0
+   2018     12           Hungarian Grand Prix       Q              85.0                53.0
+   2018     13             Belgian Grand Prix       Q              13.0                15.0
+   2018     14             Italian Grand Prix       Q              27.0                 0.0
+   2018     14             Italian Grand Prix       R              16.0                 0.0
+   2018     20           Brazilian Grand Prix       Q              33.0                 0.0
+   2019      2             Bahrain Grand Prix       Q              10.0                 0.0
+   2019      6              Monaco Grand Prix       R              84.0                 0.0
+   2019     11              German Grand Prix       R             100.0                72.0
+   2020      2             Styrian Grand Prix       Q             100.0               100.0
+   2020     14             Turkish Grand Prix       Q              12.0               100.0
+   2020     14             Turkish Grand Prix       R               0.0               100.0
+   2021      2      Emilia Romagna Grand Prix       R              30.0                44.0
+   2021     12             Belgian Grand Prix       Q               0.0               100.0
+   2021     12             Belgian Grand Prix       R              67.0                 NaN
+   2021     15             Russian Grand Prix       Q              32.0                90.0
+   2021     15             Russian Grand Prix       R              10.0                 7.0
+   2021     16             Turkish Grand Prix       Q              38.0                 0.0
+   2021     16             Turkish Grand Prix       R               0.0               100.0
    2022      4      Emilia Romagna Grand Prix       Q              12.0                29.0
    2022      4      Emilia Romagna Grand Prix       R               0.0                29.0
    2022      7              Monaco Grand Prix       R              41.0                34.0
@@ -156,16 +200,16 @@ Collision damage   14
 
 ======== 7. Sanity: wins / poles / podiums 2022-2026 =================
                driver  wins  podiums  started_p1  starts
-       Max Verstappen    55       80          38     114
-         Lando Norris    14       46          19     114
+       Max Verstappen    72      129          51     195
+       Lewis Hamilton    44       92          33     194
+         Lando Norris    14       51          20     174
 Andrea Kimi Antonelli    10       20           7      46
+      Charles Leclerc     9       56          27     195
         Oscar Piastri     9       30           6      92
-       George Russell     8       32          14     114
-      Charles Leclerc     7       43          18     114
-         Sergio Pérez     4       24           3      90
-         Carlos Sainz     4       23           6     113
-       Lewis Hamilton     3       27           2     114
-      Fernando Alonso     0        8           0     114
+       George Russell     8       33          14     174
+      Valtteri Bottas     7       45          16     171
+         Sergio Pérez     6       32           3     169
+     Sebastian Vettel     6       23           7     101
 
 2026 wins by driver:
     driver     team  wins

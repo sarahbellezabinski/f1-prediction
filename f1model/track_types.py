@@ -52,7 +52,10 @@ def dry_quali_laps(con) -> pd.DataFrame:
     laps = laps[[k not in wet_keys for k in zip(laps["season"], laps["round"])]]
     best = laps.sort_values("lap_time").groupby(["season", "round", "driver_code"]).head(1)
     best["rank"] = best.groupby(["season", "round"]).lap_time.rank(method="first")
-    return best[best["rank"] <= TOP_N].reset_index(drop=True), sorted(wet_keys)
+    best = best[best["rank"] <= TOP_N]
+    # pre-2022 sessions are used only to place circuits not raced since 2022
+    # (mapped via circuits raced in both eras); see circuit_features()
+    return best.reset_index(drop=True), sorted(wet_keys)
 
 
 def tel_path(row) -> str:
@@ -180,8 +183,9 @@ def build_lap_features(con, sel):
 def circuit_features(lf: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     cols = FEATURES + ["lap_length_m", "max_speed", "n_corners", "n_flat_kinks"]
     sess = lf.groupby(["season", "round", "circuit_id"])[cols].median().reset_index()
-    pre = sess[sess.season <= 2025].groupby("circuit_id")[cols].mean()
-    pre["n_sessions"] = sess[sess.season <= 2025].groupby("circuit_id").size()
+    era = sess[(sess.season >= 2022) & (sess.season <= 2025)]
+    pre = era.groupby("circuit_id")[cols].mean()
+    pre["n_sessions"] = era.groupby("circuit_id").size()
     s26 = sess[sess.season == 2026].groupby("circuit_id")[cols].mean()
     s25 = sess[sess.season == 2025].groupby("circuit_id")[cols].mean()
     both = s25.index.intersection(s26.index)
@@ -198,6 +202,21 @@ def circuit_features(lf: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         mapped[c] = a * s26.loc[only26, c] + b
     mapped["n_sessions"] = 0
     out = pd.concat([pre.assign(source="2022-25"), mapped.assign(source="2026 mapped")])
+
+    # circuits only raced before 2022: map their latest season onto the
+    # 2022-25 scale using circuits shared by that season and 2022-25
+    for season in sorted(sess.season[sess.season < 2022].unique(), reverse=True):
+        ss = sess[sess.season == season].groupby("circuit_id")[cols].mean()
+        new = ss.index.difference(out.index)
+        common = ss.index.intersection(pre.index)
+        if len(new) == 0 or len(common) < 5:
+            continue
+        m = pd.DataFrame(index=new, columns=cols, dtype=float)
+        for c in cols:
+            a, b = np.polyfit(ss.loc[common, c], pre.loc[common, c], 1)
+            m[c] = a * ss.loc[new, c] + b
+        m["n_sessions"] = 0
+        out = pd.concat([out, m.assign(source=f"{season} mapped")])
     return out, pd.DataFrame(consistency)
 
 
@@ -240,9 +259,21 @@ def main():
     tf, cons = circuit_features(lf)
     print("\n2025 vs 2026 per-feature consistency (same circuits):")
     print(cons.round(3).to_string(index=False))
-    scores, labels, _ = cluster(tf)
+    # cluster circuits of the current era (2022+); older-only circuits are
+    # assigned to the nearest cluster centre afterwards
+    cur = tf[~tf.source.str.match(r"20(1|20|21)")]
+    old = tf.drop(cur.index)
+    scores, labels, _ = cluster(cur)
     print("\nsilhouette by k:", {k: round(v, 3) for k, v in scores.items()}, f"-> using k={K}")
-    tf["track_type"] = name_clusters(tf, labels[K])
+    cur = cur.assign(track_type=name_clusters(cur, labels[K]))
+    X = cur[FEATURES].astype(float)
+    mu, sd = X.mean(), X.std()
+    cent = ((X - mu) / sd).groupby(cur.track_type).mean()
+    if len(old):
+        Zo = (old[FEATURES].astype(float) - mu) / sd
+        d = ((Zo.values[:, None, :] - cent.values[None, :, :]) ** 2).sum(-1)
+        old = old.assign(track_type=cent.index[d.argmin(1)])
+    tf = pd.concat([cur, old])
     tf.index.name = "circuit_id"
     tf.reset_index().to_sql("track_features", con, if_exists="replace", index=False)
     for t, g in tf.groupby("track_type"):

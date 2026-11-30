@@ -18,7 +18,7 @@ from f1model.db import CACHE_DIR, connect
 BASE = "https://api.jolpi.ca/ergast/f1"
 PAGE = 100
 MIN_INTERVAL = 7.4          # seconds between uncached requests (<500/h)
-SEASONS = [2022, 2023, 2024, 2025, 2026]
+SEASONS = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
 
 session = requests_cache.CachedSession(
     str(CACHE_DIR / "jolpica"), backend="sqlite", expire_after=-1,

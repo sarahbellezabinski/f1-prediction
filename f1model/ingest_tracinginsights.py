@@ -25,7 +25,7 @@ from pathlib import Path
 from f1model.db import ROOT, connect
 
 EXT = ROOT / "external"
-SEASONS = [2022, 2023, 2024, 2025, 2026]
+SEASONS = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
 SPARSE = ["/*/*/session_laptimes.json", "/*/*/session_info.json",
           "/*/*/rcm.json", "/*/*/weather.json", "/*/*/drivers.json",
           "/*/*/corners.json"]
@@ -129,8 +129,10 @@ def load_season(con, season):
     unmatched = []
     for ev in events:
         race_info = ev / "Race" / "session_info.json"
+        if not race_info.exists():          # e.g. 2018 Australia: no race timing
+            race_info = ev / "Qualifying" / "session_info.json"
         if not race_info.exists():
-            unmatched.append((ev.name, "no Race folder")); continue
+            unmatched.append((ev.name, "no Race/Qualifying folder")); continue
         start = json.load(open(race_info))["session_info"]["StartDate"][:10]
         rnd = rmap.get(start)
         if rnd is None:
@@ -141,6 +143,8 @@ def load_season(con, season):
             con.execute(f"DELETE FROM {t} WHERE season=? AND round=?", (season, rnd))
         for sdir in sorted(ev.iterdir()):
             code = SESSION_CODES.get(sdir.name)
+            if season == 2021 and sdir.name == "Sprint Qualifying":
+                code = "S"     # 2021's sprint race was officially "Sprint Qualifying"
             # 2022 repo has stray "Sprint Qualifying" folders that only hold a
             # duplicate of the Sprint laps (no session_info) -> skipped here
             if code is None or not (sdir / "session_laptimes.json").exists() \

@@ -43,8 +43,10 @@ from f1model.db import connect
 YOUNG_FROM = 2023
 
 # Team lineage across renames (constructor_id -> lineage key)
-LINEAGE = {"alphatauri": "rb", "rb": "rb", "alfa": "sauber", "sauber": "sauber",
-           "audi": "sauber"}
+LINEAGE = {"toro_rosso": "rb", "alphatauri": "rb", "rb": "rb",
+           "alfa": "sauber", "sauber": "sauber", "audi": "sauber",
+           "force_india": "aston_martin", "racing_point": "aston_martin",
+           "renault": "alpine"}
 
 
 def lineage(cid: str) -> str:
@@ -62,7 +64,7 @@ class Hyper:
     tau_driver_step: float = 0.10  # % driver change per season
     sigma: float = 0.25            # % observation noise (quali) / day form (race)
     young_step: float | None = None  # % per-season step for a driver's 2nd/3rd season (None = same as veterans)
-    reset_seasons: tuple = (2026,)
+    reset_seasons: tuple = (2022, 2026)   # regulation resets: wide car carry-over
 
 
 # Tuned by one-step-ahead prediction (fit on races before r, predict r) over
@@ -352,9 +354,10 @@ def fit_trimmed(obs, meta, h=Hyper(), k=3.0) -> Fit:
 
 # ------------------------------------------------------------------ reports
 TEAM_NAMES = {"red_bull": "Red Bull", "ferrari": "Ferrari", "mercedes": "Mercedes",
-              "mclaren": "McLaren", "alpine": "Alpine", "aston_martin": "Aston Martin",
-              "williams": "Williams", "haas": "Haas", "rb": "RB/AlphaTauri",
-              "sauber": "Sauber/Audi", "cadillac": "Cadillac"}
+              "mclaren": "McLaren", "alpine": "Alpine/Renault",
+              "aston_martin": "Aston Martin/Racing Point", "williams": "Williams",
+              "haas": "Haas", "rb": "RB/AlphaTauri/Toro Rosso",
+              "sauber": "Sauber/Alfa/Audi", "cadillac": "Cadillac"}
 
 
 def car_table(f: Fit, season: int, rnd: int | None = None) -> pd.DataFrame:
