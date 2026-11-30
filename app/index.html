@@ -202,8 +202,8 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px;paddin
 .dtrack .bar.neg{background:#6F6467}
 .dtrack .q{position:absolute;top:-1px;width:3px;height:18px;margin-left:-1.5px;border-radius:2px;background:var(--redhi)}
 .go .dtrack .bar{animation:gw .7s ease-out both}
-.dtrack .bar.pos{transform-origin:0 50%}
-.dtrack .bar.neg{transform-origin:100% 50%}
+.dtrack .bar.pos{transform-origin:100% 50%}
+.dtrack .bar.neg{transform-origin:0 50%}
 table.heat{border-collapse:separate;border-spacing:3px;font-size:12.5px;width:auto}
 table.heat th,table.heat td{border:0;padding:0;text-align:center}
 table.heat th{font:600 11px "JetBrains Mono";color:var(--dim);padding:0 2px 4px;cursor:pointer;writing-mode:vertical-rl;transform:rotate(180deg);height:86px;white-space:nowrap}
@@ -350,7 +350,7 @@ table.heat td.c.na{background:repeating-linear-gradient(45deg,var(--panel2) 0 3p
 </section>
 <section id="t-tracks" hidden>
   <h1>Track bonuses</h1>
-  <p class="lede">Some cars and drivers just click with certain circuits. These are the model's track bonuses: how much faster (or slower) than their usual level, in seconds per lap. They're small, usually under a tenth, but over 58 laps a tenth is almost six seconds.</p>
+  <p class="lede">Some cars and drivers just click with certain circuits. These are the model's track bonuses: lap time vs their usual level, in seconds per lap, like a timing screen: <b>−0.07 s</b> means quicker than usual, <b>+0.05 s</b> slower. They're small, usually under a tenth, but over 58 laps a tenth is almost six seconds.</p>
   <div class="grid2" style="margin-top:20px">
     <div class="panel">
       <div class="controls" style="margin-top:0;justify-content:space-between">
@@ -771,15 +771,15 @@ buildHow();
 
 // ---------- tracks
 function renderTracks(T) {
-  const nm = c => T.names[c] || c, sgn = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+  const nm = c => T.names[c] || c, sgn = v => { const r = Math.round(v * 100) / 100; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(2); };
   const circs = T.calendar.map(x => x.id);
   const extra = Object.keys(T.names).filter(c => !circs.includes(c) && Object.values(T.prev_teams).some(t => t[c])).sort((a, b) => nm(a).localeCompare(nm(b)));
   $("tr-circ").innerHTML = T.calendar.map(x => `<option value="${esc(x.id)}">R${x.round} ${esc(nm(x.id))}</option>`).join("") +
     (extra.length ? `<optgroup label="Not on the 2026 calendar">${extra.map(c => `<option value="${esc(c)}">${esc(nm(c))}</option>`).join("")}</optgroup>` : "");
+  // shown as lap-time change, F1 style: minus = quicker (pink, to the left), plus = slower
   const bars = (rows, mx) => rows.map(r => {
-    const w = Math.min(50, 50 * Math.abs(r.v) / mx), left = r.v >= 0 ? 50 : 50 - w;
-    const q = r.q == null ? "" : `<span class="q" style="left:${(50 + Math.max(-50, Math.min(50, 50 * r.q / mx))).toFixed(1)}%" title="quali ${sgn(r.q)} s"></span>`;
-    return `<div class="drow"><span class="nm">${esc(r.label)}</span><span class="dtrack"><span class="bar ${r.v >= 0 ? "pos" : "neg"}" style="left:${left.toFixed(1)}%;width:${w.toFixed(1)}%"></span>${q}</span><span class="v">${sgn(r.v)} s</span></div>`;
+    const d = -r.v, w = Math.min(50, 50 * Math.abs(d) / mx), left = d >= 0 ? 50 : 50 - w;
+    return `<div class="drow"><span class="nm">${esc(r.label)}</span><span class="dtrack"><span class="bar ${d <= 0 ? "pos" : "neg"}" style="left:${left.toFixed(1)}%;width:${w.toFixed(1)}%"></span></span><span class="v">${sgn(d)} s</span></div>`;
   }).join("");
   let tkind = "race";
   document.querySelectorAll("[data-tk]").forEach(b => b.onclick = () => { tkind = b.dataset.tk; document.querySelectorAll("[data-tk]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); showCirc($("tr-circ").value); });
@@ -790,7 +790,7 @@ function renderTracks(T) {
     const rows = Object.entries(src).filter(([, v]) => v[c] && v[c][tkind] != null).map(([t, v]) => ({label: t, v: v[c][tkind]})).sort((a, b) => b.v - a.v);
     const mx = Math.max(0.08, ...rows.map(r => Math.abs(r.v)));
     $("tr-title").textContent = rows.length ? `Who loves ${nm(c)}${tkind === "quali" ? " over one lap" : ""}` : `${nm(c)}`;
-    $("tr-note").textContent = !rows.length ? "No data for these cars here yet." : useCur ? `${tkind === "race" ? "Race pace" : "Qualifying pace"} of the 2026 cars vs their usual level, from this season's visit. Right of the line = quicker than usual. Lap ≈ ${T.lap[c] ? T.lap[c].toFixed(0) : "90"} s.` :
+    $("tr-note").textContent = !rows.length ? "No data for these cars here yet." : useCur ? `${tkind === "race" ? "Race pace" : "Qualifying pace"} of the 2026 cars vs their usual level, from this season's visit. Minus (pink, left) = quicker than usual. Lap ≈ ${T.lap[c] ? T.lap[c].toFixed(0) : "90"} s.` :
       `The 2026 cars haven't raced here yet, so the model treats every car as normal here this year. Shown: the 2022–25 cars, for reference.`;
     $("tr-teams").innerHTML = bars(rows, mx);
     const ds = Object.entries(T.drivers).map(([d, l]) => { const x = l.find(y => y.c === c); return x ? {label: T.driver_names[d].split(" ").slice(-1)[0], v: x.s, n: x.n} : null; }).filter(Boolean).sort((a, b) => b.v - a.v);
@@ -806,7 +806,7 @@ function renderTracks(T) {
   const teamsSorted = Object.keys(T.teams).sort();
   const col = v => { if (v == null) return ""; const a = Math.min(100, 15 + Math.abs(v) / 0.08 * 85).toFixed(0); return `background:color-mix(in srgb,${v >= 0 ? "var(--pink)" : "#0B0809"} ${a}%,#3A3133)`; };
   $("tr-heat").innerHTML = `<thead><tr><td class="t"></td>${T.calendar.map(x => `<th data-c="${esc(x.id)}" title="${esc(nm(x.id))}">${esc(nm(x.id))}</th>`).join("")}</tr></thead><tbody>` +
-    teamsSorted.map(t => `<tr><td class="t">${esc(t)}</td>${T.calendar.map(x => { const v = T.teams[t][x.id]; const r = v ? v.race : null; return `<td class="c${r == null ? " na" : ""}" style="${col(r)}" title="${esc(t)} at ${esc(nm(x.id))}: ${r == null ? "no 2026 data" : sgn(r) + " s/lap"}"></td>`; }).join("")}</tr>`).join("") + "</tbody>";
+    teamsSorted.map(t => `<tr><td class="t">${esc(t)}</td>${T.calendar.map(x => { const v = T.teams[t][x.id]; const r = v ? v.race : null; return `<td class="c${r == null ? " na" : ""}" style="${col(r)}" title="${esc(t)} at ${esc(nm(x.id))}: ${r == null ? "no 2026 data" : sgn(-r) + " s/lap"}"></td>`; }).join("")}</tr>`).join("") + "</tbody>";
   $("tr-heat").querySelectorAll("th[data-c]").forEach(th => th.onclick = () => { showCirc(th.dataset.c); $("t-tracks").scrollIntoView({behavior: still ? "auto" : "smooth"}); });
   // favourite tracks
   const dlist = Object.keys(T.drivers).sort((a, b) => T.driver_names[a].split(" ").slice(-1)[0].localeCompare(T.driver_names[b].split(" ").slice(-1)[0]));
