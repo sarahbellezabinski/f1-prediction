@@ -119,6 +119,12 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Attack/defence now use battles at all 3 timing lines per lap (`overtaking.sector_opportunities`: crossing time of sector line = previous lap end + s1 (+s2)); 124k opportunities vs 40k finish-line-only; track effect per circuit x segment. Driver prior 0.3 (CV optimum 0.2-0.3 again). Reliability averaged over 5 race splits: attack ~0.55 -> ~0.66, defence ~0.52 -> ~0.46 (no gain, within noise; defence seems a weak / low-variance skill). Overall weights now: race pace .54, wet .18, quali .13, race craft .12, attack .03.
 - Surprises flagged to user: Alonso & Leclerc low defence (vs teammates), Antonelli/Lindblad very high attack/defence (low confidence), Hamilton wet only 74, Mercedes drivers low overall (Step 3 chain).
 
+## Step 5 status (IN PROGRESS — simulator works, calibration not finished)
+- `f1model/sim.py`: vectorised Monte Carlo (10k sims ~3 s/race; context fit ~100 s via `build_context(con, until)`). `predict_race(con, season, round, after_quali=True, rain_prob=...)`.
+- Calibrated pieces: joint car/driver pace draw (`pace_joint`; independent car draws overstated relative uncertainty), quali surprise shifts race pace (QUALI_BETA 0.33, one-step-ahead 2023-26, corr 0.25), empirical lap-1 gains per grid slot, failed-pass follow gaps (71% stay, next gap 0.38+0.42*gap), dirty air 0.10% within 2 s, covering the undercut, SC restart spacing 0.5-1.2 s.
+- Realism vs real 2026 (context fitted to R21, i.e. leaky — mechanics check only): positions moved 2.84 vs 2.96 OK; pass conversion 14% vs 15.5% OK; battles 269 vs 206/race (high); DNFs 3.3 vs 4.3 (low); **pole-sitter wins 45% vs 67-68% real (2025 & 2026) — main open issue**. Ablations: no single feature explains it (SC +6pts, pit timing +6pts, quali evidence -8pts if removed). Next: compare P(lead after lap 1) and P(win | led lap 1) sim vs real (real 2022-26 pole leads lap 1 ~72%), then fix; then Step 6.
+- Weather: `f1model/weather.py` (Open-Meteo forecast + archived forecasts). Hosts are allowed in the personal cloud environment "f1-prediction" (created for this repo) but NOT in the session that built Step 5 — start new sessions on "f1-prediction".
+
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
 - `f1model/ingest_jolpica.py` — schedule, race/sprint results, quali, grid, status, pit stops (`--laps` also pulls Jolpica lap times; not needed). Cached in `cache/jolpica.sqlite`.
@@ -138,4 +144,5 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Step 1 (data) DONE 2026-11-30, reviewed & confirmed (2026 lineup changes confirmed by user). 2022–2026 through Qatar 2026 (R22). Abu Dhabi (R23, 6 Dec) not yet run.
 - Step 2 (track types + overtaking difficulty) DONE 2026-11-30, reviewed.
 - Step 3 (core pace model) DONE 2026-11-30, reviewed; then 2018-2021 added (see above).
-- Step 4 (driver cards) DONE 2026-11-30, awaiting review.
+- Step 4 (driver cards) DONE 2026-11-30, reviewed (awareness removed; sector-line battles added).
+- Step 5 (simulator) IN PROGRESS — see "Step 5 status".

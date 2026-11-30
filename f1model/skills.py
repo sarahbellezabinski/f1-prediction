@@ -367,6 +367,8 @@ def racecraft_skill(con, until=None, tau=0.6):
         s0 = float(np.std(resid))
     d = eff["driver_id"]
     n = df.groupby("driver_id").size()
+    df.attrs["pace_coef"] = float(coefs.get("pace", 0.0))   # lap-1 gain per % car pace
+    df.attrs["s0"] = s0                                    # residual sd (positions)
     return pd.DataFrame({"driver_id": d.level, "est": d["mean"], "sd": d.sd, "prior_sd": tau,
                          "n": d.level.map(n).values}), df
 
