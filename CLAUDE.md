@@ -157,6 +157,13 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Examples (`data/step8_examples.txt`, 2000 sims): VER<->RUS: VER in Mercedes 487 pts, 17.7 wins, tops points in ~100% of sims; RUS in Red Bull 120 (Hadjar 139 in same car). NOR<->LEC: NOR in Ferrari 348 (LEC real 291), LEC in McLaren 222 (NOR real 267).
 - Caveat: swap size = Step 3 race-pace gaps, e.g. VER +0.69% vs RUS -0.14% (0.83% ~0.75 s/lap), which rest on the Red Bull teammate chain and Mercedes' drivers rating low (Step 3 note). Treat big swaps as the model's view, not fact.
 
+## Russell / Mercedes investigation (after Step 8)
+- Season sim (full context) 2026: RUS 309 vs actual 248, ANT 344 vs 396 (22 races). Actual ANT-RUS gap 148 = 97.7th pct of sim (mean 35). H2H expected 12.4/22, actual 16.
+- Pace is NOT overrated: raw 2026 clean-air race gap RUS slower 0.14% (median 0.09), model 0.10%. Quali grid equal (avg 3.95 vs 3.91). Gap = DNFs (RUS 3, ANT 1, ~40-50 pts) + race-day outcomes beyond pace.
+- 2025 the reverse: RUS beat ANT by 154 vs sim 33 (z -2.7). Antonelli's rookie curve: race gap ANT-RUS 2025 1st half +0.31%, 2nd half +0.01%, 2026 -0.14%. Model has one skill per driver-season, linked across seasons -> averages it out.
+- All teammate pairs 2025-26 (21): actual season gaps outside sim 5-95% in 19% (10% expected); excluding near-pointless teams sd(z) ~1.2 -> season sims mildly too narrow (races simulated independently); Mercedes is the outlier both years.
+- Tested within-season driver change (`Hyper.tau_half`: 2nd-half deviation per driver-season, next season continues from the late level; `scripts/tune_pace.py` one-step-ahead every 3rd race 2023-26): race RMSE base 0.4790 / 0.1: 0.4797 / 0.2: 0.4809 / 0.3: 0.4845 (teammate-gap 0.3470 -> worse); quali base 0.3813 / 0.05: 0.3819 / 0.1: 0.3801 / 0.2: 0.3806 (teammate-gap 0.2830 / 0.2811 at 0.1 / 0.2860 at 0.2). No race gain, quali gain ~0.3% -> left OFF (code kept, default None).
+
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
 - `f1model/ingest_jolpica.py` — schedule, race/sprint results, quali, grid, status, pit stops (`--laps` also pulls Jolpica lap times; not needed). Cached in `cache/jolpica.sqlite`.
@@ -170,6 +177,7 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - `f1model/cards.py` — Step 4 ratings/confidence/overall -> `driver_cards`, `driver_card_weights`.
 - `scripts/summarize_step4.py` — Step 4 report (`data/step4_summary.txt`).
 - `f1model/backtest.py`, `scripts/summarize_step6.py` — Step 6. `scripts/build_contexts.py` (walk-forward contexts), `scripts/tune_sim.py`, `scripts/diag_lap1.py`.
+- `scripts/tune_pace.py` — one-step-ahead check of pace-model settings.
 - `f1model/forecast.py`, `f1model/odds.py` — Step 7. `f1model/swap.py` — Step 8.
 - `scripts/summarize_step1.py` — coverage / quality / cross-check report (output saved to `data/step1_summary.txt`).
 - Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking && python -m f1model.pace && python -m f1model.cards`.
