@@ -25,8 +25,11 @@ from f1model.db import connect
 from f1model.skills import all_skills
 
 MIN_STARTS = 10
+# awareness is estimated in skills.py (used by the simulator for incident
+# rates) but is not shown on the card: mostly Low confidence (crash vs
+# mechanical DNF unknown from 2023) -- removed at the user's request.
 SKILLS = ["quali_pace", "race_pace", "tyre_mgmt", "attack", "defence", "wet",
-          "awareness", "racecraft"]
+          "racecraft"]
 LABELS = {"quali_pace": "Quali", "race_pace": "Race pace", "tyre_mgmt": "Tyres",
           "attack": "Attack", "defence": "Defence", "wet": "Wet",
           "awareness": "Awareness", "racecraft": "Race craft", "overall": "OVERALL"}

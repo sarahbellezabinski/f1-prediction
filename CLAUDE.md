@@ -114,6 +114,8 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Race craft = lap-1 positions gained, FE grid slot + race, numeric car race pace, driver RE (prior sd 0.6 positions).
 - Ratings: percentile among drivers with >=10 race starts 2022-26 (31 drivers) -> 50..99. Range = rating at est +- 1 sd. Confidence = reliability 1 - sd^2/(var(est)+mean(sd^2)): High >= 0.6, Medium >= 0.3.
 - Overall weights PROVISIONAL (in-sample NNLS of teammate finish diff on skill diffs, R^2 0.10): race pace .41, quali .16, wet .15, race craft .12, awareness .09, attack .07, tyres 0, defence 0. Final weights from Step 6 backtest.
+- Awareness REMOVED from the card (user decision, split-half reliability 0.30); still computed in skills.py for simulator incident rates. Overall weights now: race pace .50, wet .19, quali .15, race craft .11, attack .05, tyres 0, defence 0 (provisional).
+- Split-half reliability (odd vs even rounds, Spearman-Brown to full data): race pace .92, quali .84, race craft .77, wet .73, defence .51, attack .50, tyres .49, awareness .30. Improvement ideas: sector-line battles (s1T/s2T/s3T order -> 3x battle opportunities), practice long runs for tyre deg & race pace, sprint-quali laps for quali; prioritise by Step 6 backtest weights.
 - Surprises flagged to user: Alonso & Leclerc low defence (vs teammates), Antonelli/Lindblad very high attack/defence (low confidence), Hamilton wet only 74, Mercedes drivers low overall (Step 3 chain).
 
 ## Code layout
