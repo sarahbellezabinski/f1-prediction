@@ -165,6 +165,13 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - FIXED season sims too narrow: each race drew car/driver uncertainty independently, so "how good is this car/driver" was new luck every weekend. Now `sim.ParamDraws`: pace-model parameters drawn ONCE per simulated season (keyed by fit parameter; extra drift/new-driver variance keyed by team/driver) and shared by all races and by real + swapped line-ups; only race-day form is per race. Plus `SEASON_FORM_SD` 0.05% per-driver season form. Single-race probabilities unchanged (checked), so backtest unaffected. Calibration on 2025-26 teammate season-points gaps (18 pairs, excluding near-pointless teams): independent draws sd(z) ~1.2, 19% outside 5-95% (all 21 pairs); shared draws alone sd(z) 1.12 / 11% / 28% outside 10-90%; + form 0.05: sd(z) 1.02, 11% outside 5-95, 22% outside 10-90 (adopted); 0.10 too wide (0.85, 6%, 17%). Example: RUS real-lineup 10-90% range 275-370 -> 266-377 pts.
 - Tested within-season driver change (`Hyper.tau_half`: 2nd-half deviation per driver-season, next season continues from the late level; `scripts/tune_pace.py` one-step-ahead every 3rd race 2023-26): race RMSE base 0.4790 / 0.1: 0.4797 / 0.2: 0.4809 / 0.3: 0.4845 (teammate-gap 0.3470 -> worse); quali base 0.3813 / 0.05: 0.3819 / 0.1: 0.3801 / 0.2: 0.3806 (teammate-gap 0.2830 / 0.2811 at 0.1 / 0.2860 at 0.2). No race gain, quali gain ~0.3% -> left OFF (code kept, default None).
 
+## App prototype (after Step 8)
+- Private page "Paddock Predictor": https://claude.ai/artifact/GcNN7b6MHDaHxPGNo4ekGC (publish `app/index.html` with `app/data/*.json` as files to update the same URL).
+- Design (user's own style, dark variant of their learning-site brief): charcoal ground, ivory text, cherry red #A52D39 + ballet pink #F1DCE0, Fraunces / DM Sans / JetBrains Mono, timing-label tabs, podium graphic, once-only animations, motion toggle + prefers-reduced-motion. No F1/team logos (personal, unaffiliated).
+- Tabs: Race (next-race forecast, podium, timing tower, finishing distribution), Cards (2026 grid cards + compare), Swap (all ~220 non-teammate seat swaps for the next race, 2,000 sims each, + 3 featured season swaps), Record (Step 6 scores, calibration, favourite ribbon).
+- Refresh data: `python -m scripts.export_app [--sims 2000 --season-sims 1000]` (~10 min with swaps; `--no-swaps` for forecast/cards/record only), then republish.
+- Future: installable web app (PWA) for phone, small server for live swaps, scheduled refresh after each race; public version needs original branding only.
+
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
 - `f1model/ingest_jolpica.py` — schedule, race/sprint results, quali, grid, status, pit stops (`--laps` also pulls Jolpica lap times; not needed). Cached in `cache/jolpica.sqlite`.
@@ -179,6 +186,7 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - `scripts/summarize_step4.py` — Step 4 report (`data/step4_summary.txt`).
 - `f1model/backtest.py`, `scripts/summarize_step6.py` — Step 6. `scripts/build_contexts.py` (walk-forward contexts), `scripts/tune_sim.py`, `scripts/diag_lap1.py`.
 - `scripts/tune_pace.py` — one-step-ahead check of pace-model settings.
+- `scripts/export_app.py` + `app/` — app prototype data export and page.
 - `f1model/forecast.py`, `f1model/odds.py` — Step 7. `f1model/swap.py` — Step 8.
 - `scripts/summarize_step1.py` — coverage / quality / cross-check report (output saved to `data/step1_summary.txt`).
 - Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking && python -m f1model.pace && python -m f1model.cards`.

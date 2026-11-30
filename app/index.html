@@ -116,6 +116,7 @@ select{font:16px "DM Sans";background:var(--panel);color:var(--ink);border:1px s
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left;white-space:normal}
+td.car,th.car{text-align:left}
 th{font:600 12.5px "JetBrains Mono";color:var(--dim)}
 td.win{color:var(--pink);font-weight:700}
 .calib{position:relative;height:300px;margin-top:10px}
@@ -210,6 +211,7 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px;paddin
     <div class="swapstage" id="sw-stage" aria-hidden="true"></div>
     <div class="swapgrid" id="sw-out"></div>
     <div class="legend"><span><i class="dot" style="background:var(--silver);border:0"></i>in their real car</span><span><i class="dot" style="background:var(--redhi);border:0"></i>in the swapped car</span></div>
+    <p class="note">2,000 simulated races per pairing, before qualifying (qualifying is simulated too). Swaps use the raw simulator, so the real-car numbers can differ a little from the Race tab.</p>
   </div>
   <div class="panel" style="margin-top:24px">
     <h2>Whole-season swaps</h2>
@@ -373,6 +375,8 @@ function setupCards() {
 
 // ---------- swap
 const nm = id => { const d = F.drivers.find(x => x.id === id); return d ? d.name : id; };
+const cd = id => { const d = F.drivers.find(x => x.id === id); return d ? d.code : id; };
+const TEAM = {mercedes:"Mercedes", mclaren:"McLaren", red_bull:"Red Bull", ferrari:"Ferrari", rb:"Racing Bulls", alpine:"Alpine", haas:"Haas", audi:"Audi", sauber:"Audi", williams:"Williams", aston_martin:"Aston Martin", cadillac:"Cadillac"};
 function dumb(label, a, b, fmt, max) {
   const xa = 100 * a / max, xb = 100 * b / max, lo = Math.min(xa, xb), hi = Math.max(xa, xb);
   return `<div class="dumb"><span>${label}</span><span class="t"><span class="seg2" style="left:${lo}%;width:${hi - lo}%"></span><span class="a" style="left:${xa}%"></span><span class="b" style="left:${xb}%"></span></span><span class="v">${fmt(a)} → <b style="color:var(--redhi)">${fmt(b)}</b></span></div>`;
@@ -387,8 +391,8 @@ function drawSwap() {
   }
   const car = (x, col, cls) => `<g class="${cls}"><path d="M0 22h14l6-10h22l8 10h12v7H0z" fill="${col}"/><circle cx="16" cy="29" r="5" fill="var(--ink)"/><circle cx="48" cy="29" r="5" fill="var(--ink)"/></g>`;
   stage.innerHTML = `<svg viewBox="0 0 400 70" preserveAspectRatio="xMidYMid meet"><line x1="10" y1="62" x2="390" y2="62" stroke="var(--line)"/>
-    <g transform="translate(40,20)"><text x="32" y="-6" text-anchor="middle" style="font:600 12px JetBrains Mono;fill:var(--soft);stroke:none">${esc(S.teams[b])}</text>${car(0, "var(--red)")}</g>
-    <g transform="translate(296,20)"><text x="32" y="-6" text-anchor="middle" style="font:600 12px JetBrains Mono;fill:var(--soft);stroke:none">${esc(S.teams[a])}</text>${car(0, "#6B5B5E")}</g>
+    <g transform="translate(40,20)"><text x="32" y="-6" text-anchor="middle" style="font:600 12px JetBrains Mono;fill:var(--soft);stroke:none">${esc(cd(a))} in ${esc(S.teams[b])}</text>${car(0, "var(--red)")}</g>
+    <g transform="translate(296,20)"><text x="32" y="-6" text-anchor="middle" style="font:600 12px JetBrains Mono;fill:var(--soft);stroke:none">${esc(cd(b))} in ${esc(S.teams[a])}</text>${car(0, "#6B5B5E")}</g>
     <text x="200" y="40" text-anchor="middle" style="font:600 18px JetBrains Mono;fill:var(--pink);stroke:none">⇄</text></svg>`;
   const block = id => {
     const r0 = S.real[id], r1 = rec[id], other = id === a ? b : a;
@@ -413,10 +417,10 @@ function setupSwap() {
   drawSwap();
   if (SE) {
     $("season-lede").textContent = `All ${SE.rounds} Grands Prix of ${SE.season} replayed with the seats swapped (sprints not included). Range = the middle 80% of simulated seasons.`;
-    let h = `<thead><tr><th>Driver</th><th>Car</th><th>Points</th><th>Range</th><th>Wins</th><th>Most points</th></tr></thead><tbody>`;
+    let h = `<thead><tr><th>Driver</th><th class="car">Car</th><th>Points</th><th>Range</th><th>Wins</th><th>Most points</th></tr></thead><tbody>`;
     SE.swaps.forEach(sw => [sw.a, sw.b].forEach(id => ["real", "swap"].forEach(sc => {
       const x = sw.drivers[id][sc];
-      h += `<tr><td>${sc === "real" ? esc(nm(id)) : ""}</td><td${sc === "swap" ? ' class="win"' : ""}>${esc(x.team.replace(/_/g, " "))}</td><td>${Math.round(x.exp_points)}</td><td>${Math.round(x.p10)}–${Math.round(x.p90)}</td><td>${x.wins.toFixed(1)}</td><td>${pct(x.p_most)}</td></tr>`;
+      h += `<tr><td>${sc === "real" ? esc(nm(id)) : ""}</td><td class="car${sc === "swap" ? " win" : ""}">${esc(TEAM[x.team] || x.team)}</td><td>${Math.round(x.exp_points)}</td><td>${Math.round(x.p10)}–${Math.round(x.p90)}</td><td>${x.wins.toFixed(1)}</td><td>${pct(x.p_most)}</td></tr>`;
     })));
     $("season-table").innerHTML = h + "</tbody>";
   }
