@@ -86,6 +86,16 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Overtaking: 27k opportunities, 12.2% pass. Difficulty stable within 2022–25 (split-half rank corr 0.83) but only 0.41 vs 2026 (no DRS, new rules) -> consider an era-specific overtaking term in Step 5 if the backtest supports it.
 - Covariates (log-odds): gap -4.9/s, pace +1.13 per 1% faster, tyre +1.0 per 10 laps fresher; season effect 2025 -0.4 vs 2022, 2026 ~= 2022.
 
+## Step 3 decisions / findings
+- Units: y = 100*ln(lap time) (~%); tables store + = faster. Model: event effect + car[team,season,round] (random walk) + car_type[team,season,type] + driver[driver,season] (+ noise). Separate quali and race fits (`HYPER_Q`, `HYPER_R` in pace.py).
+- Quali obs = Jolpica Q1/Q2/Q3 times with a per-(race,segment) effect (absorbs track evolution). Wet qualis dropped.
+- Race obs = stage-1 per race: clean-air (>=2 s), green, no-pit dry laps; fuel fixed at -0.060 %/lap (median of 99 races; sprints can't separate fuel from tyre age); compound + compound x tyre-age per race; compounds used by <3 drivers dropped. 109/114 races + 13/27 sprints usable (others wet or too few clean-air laps).
+- Team lineage: alphatauri->rb, alfa->sauber->audi. 2026 carry-over sd 1.5% (reset), normal winter 0.2/0.35%.
+- Hyper-params tuned one-step-ahead (every 3rd race 2023-26). Model RMSE vs naive "same gaps as last race": quali 0.370 vs 0.487 %, race 0.456 vs 0.560 %.
+- Track-type effects help quali only slightly and race not at all -> kept small (tau 0.05).
+- Tested faster skill change for young drivers (young_step) -> no improvement, left off. Consequence: fast-improving youngsters (Antonelli 2026) lag in ratings.
+- Car/driver split for Red Bull rests on Verstappen's teammates (Pérez, Tsunoda, Lawson, Hadjar); Mercedes drivers all rate below-average in race pace, so Mercedes' car absorbs it.
+
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
 - `f1model/ingest_jolpica.py` — schedule, race/sprint results, quali, grid, status, pit stops (`--laps` also pulls Jolpica lap times; not needed). Cached in `cache/jolpica.sqlite`.
@@ -93,9 +103,12 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - `f1model/track_types.py` — Step 2a: dry-quali telemetry (top-5 laps per session) -> circuit features -> Ward clusters (k=5) -> `track_features` (incl. `track_type`).
 - `f1model/overtaking.py` — Step 2b: green-flag within-1s opportunities -> regularised logistic model -> `overtaking_opportunities`, `overtaking_difficulty`.
 - `scripts/summarize_step2.py` — Step 2 report (`data/step2_summary.txt`).
+- `f1model/pace.py` — Step 3: observations, Gaussian car/driver model (`fit`, `fit_trimmed`, `predict` for leakage-free forecasts with `until=`), writes `car_strength`, `car_type_effect`, `driver_pace`.
+- `scripts/summarize_step3.py` — Step 3 report (`data/step3_summary.txt`).
 - `scripts/summarize_step1.py` — coverage / quality / cross-check report (output saved to `data/step1_summary.txt`).
-- Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking`.
+- Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking && python -m f1model.pace`.
 
 ## Progress log
 - Step 1 (data) DONE 2026-11-30, reviewed & confirmed (2026 lineup changes confirmed by user). 2022–2026 through Qatar 2026 (R22). Abu Dhabi (R23, 6 Dec) not yet run.
-- Step 2 (track types + overtaking difficulty) DONE 2026-11-30, awaiting review.
+- Step 2 (track types + overtaking difficulty) DONE 2026-11-30, reviewed.
+- Step 3 (core pace model) DONE 2026-11-30, awaiting review.
