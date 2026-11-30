@@ -64,6 +64,7 @@ class Hyper:
     tau_driver_step: float = 0.10  # % driver change per season
     sigma: float = 0.25            # % observation noise (quali) / day form (race)
     young_step: float | None = None  # % per-season step for a driver's 2nd/3rd season (None = same as veterans)
+    tau_half: float | None = None    # % prior sd of a driver's 2nd-half-of-season change (None = off)
     reset_seasons: tuple = (2022, 2026)   # regulation resets: wide car carry-over
 
 
@@ -74,6 +75,25 @@ HYPER_R = Hyper(tau_drift=0.04, sd_carry=0.35, tau_type=0.05, tau_driver_step=0.
 
 
 # ------------------------------------------------------------------ helpers
+def half_round(meta: pd.DataFrame, season: int) -> int:
+    """Last round of the first half of a season (schedule known in advance)."""
+    return int(meta[meta.season == season]["round"].max()) // 2
+
+
+def driver_ids(f, driver_id, season, rnd):
+    """Parameter indices making up a driver's skill at (season, rnd), plus the
+    number of whole seasons since the last estimate (for the step variance)."""
+    ds = [k[2] for k in f.index if k[0] == "drv" and k[1] == driver_id and k[2] <= season]
+    if not ds:
+        return [], None
+    last = max(ds)
+    ids = [f.index[("drv", driver_id, last)]]
+    hk = ("dh", driver_id, last)
+    if hk in f.index and (last < season or rnd > half_round(f.meta, season)):
+        ids.append(f.index[hk])
+    return ids, season - last
+
+
 def _upto(df, until):
     if until is None:
         return df
@@ -263,8 +283,14 @@ class Fit:
         return pd.DataFrame(rows, columns=["team", "season", "track_type", "est", "sd"])
 
     def driver(self) -> pd.DataFrame:
-        rows = [(k[1], k[2], self.mean[i], np.sqrt(self.cov[i, i]))
-                for k, i in self.index.items() if k[0] == "drv"]
+        """Driver skill per season: the end-of-season level (incl. the
+        second-half change when tau_half is on)."""
+        rows = []
+        for k, i in self.index.items():
+            if k[0] == "drv":
+                ids = [i] + ([self.index[("dh",) + k[1:]]] if ("dh",) + k[1:] in self.index else [])
+                rows.append((k[1], k[2], self.mean[ids].sum(),
+                             np.sqrt(self.cov[np.ix_(ids, ids)].sum())))
         return pd.DataFrame(rows, columns=["driver_id", "season", "est", "sd"])
 
 
@@ -291,6 +317,13 @@ def fit(obs: pd.DataFrame, meta: pd.DataFrame, h: Hyper = Hyper()) -> Fit:
         var(("type", t, s, k))
     for (d, s) in obs[["driver_id", "season"]].drop_duplicates().itertuples(index=False):
         var(("drv", d, s))
+    if h.tau_half is not None:
+        halves = {s: half_round(meta, s) for s in obs.season.unique()}
+        obs["second"] = [r > halves[s] for s, r in zip(obs.season, obs["round"])]
+        for (d, s) in obs.loc[obs.second, ["driver_id", "season"]].drop_duplicates().itertuples(index=False):
+            var(("dh", d, s))
+    else:
+        obs["second"] = False
     n = len(idx)
 
     # ---- prior precision
@@ -328,9 +361,16 @@ def fit(obs: pd.DataFrame, meta: pd.DataFrame, h: Hyper = Hyper()) -> Fit:
                 young = (h.young_step is not None and first >= YOUNG_FROM
                          and k[2] - first <= 2)
                 step = h.young_step if young else h.tau_driver_step
-                rw(i, idx[last], step * np.sqrt(k[2] - last[2]))
+                lh = ("dh",) + last[1:]
+                if lh in idx:          # continue from last season's end-of-season level
+                    v = np.zeros(n); v[i] = 1; v[idx[last]] = -1; v[idx[lh]] = -1
+                    P += np.outer(v, v) / (step * np.sqrt(k[2] - last[2])) ** 2
+                else:
+                    rw(i, idx[last], step * np.sqrt(k[2] - last[2]))
             else:
                 point(i, h.tau_driver)
+        elif k[0] == "dh":
+            point(i, h.tau_half)
 
     # ---- design
     m = len(obs)
@@ -342,6 +382,9 @@ def fit(obs: pd.DataFrame, meta: pd.DataFrame, h: Hyper = Hyper()) -> Fit:
                                  idx[("drv", o.driver_id, o.season)])
     X = np.zeros((m, n))
     X[rows, cols] = 1.0
+    for j, o in enumerate(obs.itertuples(index=False)):
+        if o.second:
+            X[j, idx[("dh", o.driver_id, o.season)]] = 1.0
     v = obs["var"].fillna(0).values + h.sigma ** 2
     W = 1 / v
     A = P + (X * W[:, None]).T @ X
@@ -455,7 +498,7 @@ def predict(f: Fit, rows: pd.DataFrame) -> pd.DataFrame:
         ds = [k for k in drv_keys.get(r.driver_id, []) if k[2] <= r.season]
         if ds:
             last = max(ds, key=lambda k: k[2])
-            ids.append(f.index[last])
+            ids += driver_ids(f, r.driver_id, r.season, r.round)[0]
             first = min(k[2] for k in drv_keys[r.driver_id])
             young = (h.young_step is not None and first >= YOUNG_FROM
                      and r.season - first <= 2)

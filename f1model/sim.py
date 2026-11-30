@@ -585,7 +585,7 @@ def pace_joint(f: P.Fit, rows: pd.DataFrame):
         ds = [k for k in drv_keys.get(r.driver_id, []) if k[2] <= r.season]
         if ds:
             last = max(ds, key=lambda k: k[2])
-            A[i, f.index[last]] = 1
+            A[i, P.driver_ids(f, r.driver_id, r.season, r.round)[0]] = 1
             extra[i, i] += h.tau_driver_step ** 2 * (r.season - last[2])
         else:
             extra[i, i] += h.tau_driver ** 2
