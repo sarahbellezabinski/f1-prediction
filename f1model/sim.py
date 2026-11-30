@@ -223,10 +223,12 @@ class RaceSetup:
     grid: np.ndarray | None            # actual grid (1 = pole) or None -> simulate quali
     rain_prob: float = 0.0
     quali_surprise: np.ndarray | None = None   # % vs predicted (after quali only)
+    practice_surprise: np.ndarray | None = None  # % vs predicted quali pace, this weekend's practice
     track: dict = field(default_factory=dict)
 
 
-def race_setup(con, ctx, season, rnd, entries: pd.DataFrame, grid=None, rain_prob=0.0):
+def race_setup(con, ctx, season, rnd, entries: pd.DataFrame, grid=None, rain_prob=0.0,
+               practice=True):
     cid = con.execute("SELECT circuit_id FROM races WHERE season=? AND round=?",
                       (season, rnd)).fetchone()[0]
     track = dict(ctx.tracks.get(cid) or ctx.tracks[next(iter(ctx.tracks))])
@@ -235,10 +237,44 @@ def race_setup(con, ctx, season, rnd, entries: pd.DataFrame, grid=None, rain_pro
         s = quali_surprise(con, ctx.fq, season, rnd, list(entries.driver_id),
                            list(entries.constructor_id))
         qs = None if s is None else s.values
+    ps = None
+    if practice and USE_PRACTICE:
+        p_ = practice_surprise(con, ctx.fq, season, rnd, list(entries.driver_id),
+                               list(entries.constructor_id))
+        ps = None if p_ is None else np.nan_to_num(p_.values)
     return RaceSetup(season=season, round=rnd, circuit_id=cid,
                      drivers=list(entries.driver_id), teams=list(entries.constructor_id),
                      grid=None if grid is None else np.asarray(grid), rain_prob=rain_prob,
-                     track=track, quali_surprise=qs)
+                     track=track, quali_surprise=qs, practice_surprise=ps)
+
+
+def practice_surprise(con, fq: P.Fit, season, rnd, drivers, teams):
+    """How much faster (-) / slower (+) than the quali model expected each
+    driver was in this weekend's dry practice (best clean lap per session,
+    % vs the session, demeaned; averaged over sessions). None if no practice."""
+    l = pd.read_sql_query("""SELECT session, driver_id, MIN(lap_time) best, COUNT(*) n
+        FROM ti_laps WHERE season=? AND round=? AND session IN ('FP1','FP2','FP3')
+          AND lap_time IS NOT NULL AND COALESCE(deleted,0)=0 AND pit_in_time IS NULL
+          AND pit_out_time IS NULL AND driver_id IS NOT NULL
+        GROUP BY 1,2 HAVING n >= 3""", con, params=(season, rnd))
+    if l.empty:
+        return None
+    wet = P.wet_sessions_of(con, season, rnd)
+    l = l[~l.session.isin(wet)]
+    if l.empty:
+        return None
+    l["y"] = 100 * np.log(l.best)
+    l = l[l.y - l.groupby("session").y.transform("median") < 2.5]
+    rows = pd.DataFrame({"season": season, "round": rnd, "driver_id": drivers, "constructor_id": teams})
+    pred = P.predict(fq, rows).set_index("driver_id").pred
+    l = l[l.driver_id.isin(pred.index)]
+    l["d"] = l.y - l.driver_id.map(pred)
+    l["d"] = l.d - l.groupby("session").d.transform("median")
+    l = l[l.d.abs() < 2.0]
+    if l.empty:
+        return None
+    ps = l.groupby("driver_id").d.mean()
+    return (ps - ps.mean()).reindex(drivers)
 
 
 # ----------------------------------------------------------------- simulate
@@ -261,10 +297,13 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
     day = ctx.fr.hyper.sigma
     keep = 1.0
     qs = None
+    ps = rs.practice_surprise if rs.practice_surprise is not None else np.zeros(N)
     if rs.grid is not None and rs.quali_surprise is not None:
         qs = np.nan_to_num(np.asarray(rs.quali_surprise, float))
-        mean = mean + QUALI_BETA * qs
+        mean = mean + QUALI_BETA * qs + FP_BETA_POST * ps
         keep = np.sqrt(QUALI_VAR_KEEP)
+    elif rs.grid is None:
+        mean = mean + FP_BETA_RACE * ps
     if draws is None:
         pace = draw_relative(rng, mean, cov * (keep * PACE_SCALE) ** 2, S_, day * keep * PACE_SCALE)
     else:                                             # shared season-level parameter draw
@@ -284,10 +323,11 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
         grid[grid <= 0] = N                                         # pit-lane start
     else:
         qm, qcov = pace_joint(ctx.fq, rows)
+        qm = qm + FP_BETA_QUALI * ps                      # practice moves the expected grid
         if draws is None:
             q = draw_relative(rng, qm, qcov, S_, ctx.fq.hyper.sigma)
         else:
-            q = draws[1].sample(rows) + ctx.fq.hyper.sigma * rng.standard_normal((S_, N))
+            q = draws[1].sample(rows) + FP_BETA_QUALI * ps + ctx.fq.hyper.sigma * rng.standard_normal((S_, N))
             q = q - q.mean(axis=1, keepdims=True)
         # correlate race pace with the simulated quali the same way as real quali
         q_sur = q - (qm - qm.mean())
@@ -555,6 +595,11 @@ def quali_surprise(con, fq: P.Fit, season, rnd, drivers, teams):
 # results walk-forward 2025-26 (scripts/tune_sim.py): 0.6 best for podium Brier/position LL
 QUALI_BETA = 0.6
 QUALI_VAR_KEEP = 0.85    # share of race-pace variance left after seeing qualifying
+# This weekend's practice (scripts/practice_signal.py, slopes fitted on 2023-24):
+# share of the practice surprise that shows up in quali / race pace, and in race
+# pace once qualifying is known. Correlations 0.2-0.4 in every season 2023-26.
+USE_PRACTICE = True
+FP_BETA_QUALI, FP_BETA_RACE, FP_BETA_POST = 0.17, 0.155, 0.10
 
 
 def pace_design(f: P.Fit, rows: pd.DataFrame):
@@ -594,14 +639,17 @@ def pace_design(f: P.Fit, rows: pd.DataFrame):
             A[i, f.index[tk]] = 1
         else:
             v += h.tau_type ** 2
-        team_var[i] = v
+        cids, cv_t, cv_d = P.circuit_ids(f, team, r.driver_id, r.season, r.round)
+        if cids:
+            A[i, cids] = 1
+        team_var[i] = v + cv_t
         ds = [k for k in drv_keys.get(r.driver_id, []) if k[2] <= r.season]
         if ds:
             last = max(ds, key=lambda k: k[2])
             A[i, P.driver_ids(f, r.driver_id, r.season, r.round)[0]] = 1
-            drv_var[i] = h.tau_driver_step ** 2 * (r.season - last[2])
+            drv_var[i] = h.tau_driver_step ** 2 * (r.season - last[2]) + cv_d
         else:
-            drv_var[i] = h.tau_driver ** 2
+            drv_var[i] = h.tau_driver ** 2 + cv_d
     return A, team_var, drv_var
 
 

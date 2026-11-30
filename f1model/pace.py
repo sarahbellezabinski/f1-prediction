@@ -65,6 +65,8 @@ class Hyper:
     sigma: float = 0.25            # % observation noise (quali) / day form (race)
     young_step: float | None = None  # % per-season step for a driver's 2nd/3rd season (None = same as veterans)
     tau_half: float | None = None    # % prior sd of a driver's 2nd-half-of-season change (None = off)
+    tau_circ: float | None = None    # % prior sd of a team's car at one circuit, per regulation era (None = off)
+    tau_dcirc: float | None = None   # % prior sd of a driver's affinity for one circuit (None = off)
     reset_seasons: tuple = (2022, 2026)   # regulation resets: wide car carry-over
 
 
@@ -78,6 +80,36 @@ HYPER_R = Hyper(tau_drift=0.04, sd_carry=0.35, tau_type=0.05, tau_driver_step=0.
 def half_round(meta: pd.DataFrame, season: int) -> int:
     """Last round of the first half of a season (schedule known in advance)."""
     return int(meta[meta.season == season]["round"].max()) // 2
+
+
+def era(season, h) -> int:
+    """Regulation era index: seasons from each reset season on share an era."""
+    return sum(season >= r for r in sorted(h.reset_seasons))
+
+
+def circuit_ids(f, team, driver_id, season, rnd):
+    """Indices of the track-specific terms for this race's circuit (team x
+    circuit x era, driver x circuit) and the variance of the missing ones."""
+    h = f.hyper
+    ids, v_team, v_drv = [], 0.0, 0.0
+    if h.tau_circ is None and h.tau_dcirc is None:
+        return ids, v_team, v_drv
+    m = f.meta
+    c = m[(m.season == season) & (m["round"] == rnd)].circuit_id
+    c = c.iloc[0] if len(c) else None
+    if h.tau_circ is not None:
+        k = ("circ", team, era(season, h), c)
+        if k in f.index:
+            ids.append(f.index[k])
+        else:
+            v_team += h.tau_circ ** 2
+    if h.tau_dcirc is not None:
+        k = ("dcirc", driver_id, c)
+        if k in f.index:
+            ids.append(f.index[k])
+        else:
+            v_drv += h.tau_dcirc ** 2
+    return ids, v_team, v_drv
 
 
 def driver_ids(f, driver_id, season, rnd):
@@ -106,6 +138,16 @@ def race_meta(con) -> pd.DataFrame:
                                     COALESCE(t.track_type,'unknown') track_type
                              FROM races r LEFT JOIN track_features t USING(circuit_id)""", con)
     return m
+
+
+def wet_sessions_of(con, season, rnd) -> set:
+    """Wet session names of one event (same rule as wet_sessions)."""
+    w = pd.read_sql_query("""
+        SELECT session FROM ti_laps WHERE season=? AND round=?
+        GROUP BY 1
+        HAVING AVG(compound IN ('INTERMEDIATE','WET')) > 0.05
+            OR AVG(COALESCE(rainfall,0)) > 0.05""", con, params=(season, rnd))
+    return set(w.session)
 
 
 def wet_sessions(con) -> set:
@@ -297,7 +339,7 @@ class Fit:
 def fit(obs: pd.DataFrame, meta: pd.DataFrame, h: Hyper = Hyper()) -> Fit:
     obs = obs.copy()
     obs["team"] = obs.constructor_id.map(lineage)
-    obs = obs.merge(meta[["season", "round", "track_type"]], on=["season", "round"], how="left")
+    obs = obs.merge(meta[["season", "round", "track_type", "circuit_id"]], on=["season", "round"], how="left")
     rounds = meta.set_index(["season", "round"]).sort_index()
 
     # ---- variable index
@@ -324,6 +366,13 @@ def fit(obs: pd.DataFrame, meta: pd.DataFrame, h: Hyper = Hyper()) -> Fit:
             var(("dh", d, s))
     else:
         obs["second"] = False
+    if h.tau_circ is not None:
+        obs["era"] = [era(x, h) for x in obs.season]
+        for (t, e, c) in obs[["team", "era", "circuit_id"]].drop_duplicates().itertuples(index=False):
+            var(("circ", t, e, c))
+    if h.tau_dcirc is not None:
+        for (d, c) in obs[["driver_id", "circuit_id"]].drop_duplicates().itertuples(index=False):
+            var(("dcirc", d, c))
     n = len(idx)
 
     # ---- prior precision
@@ -371,6 +420,10 @@ def fit(obs: pd.DataFrame, meta: pd.DataFrame, h: Hyper = Hyper()) -> Fit:
                 point(i, h.tau_driver)
         elif k[0] == "dh":
             point(i, h.tau_half)
+        elif k[0] == "circ":
+            point(i, h.tau_circ)
+        elif k[0] == "dcirc":
+            point(i, h.tau_dcirc)
 
     # ---- design
     m = len(obs)
@@ -385,6 +438,10 @@ def fit(obs: pd.DataFrame, meta: pd.DataFrame, h: Hyper = Hyper()) -> Fit:
     for j, o in enumerate(obs.itertuples(index=False)):
         if o.second:
             X[j, idx[("dh", o.driver_id, o.season)]] = 1.0
+        if h.tau_circ is not None:
+            X[j, idx[("circ", o.team, o.era, o.circuit_id)]] = 1.0
+        if h.tau_dcirc is not None:
+            X[j, idx[("dcirc", o.driver_id, o.circuit_id)]] = 1.0
     v = obs["var"].fillna(0).values + h.sigma ** 2
     W = 1 / v
     A = P + (X * W[:, None]).T @ X
@@ -495,6 +552,9 @@ def predict(f: Fit, rows: pd.DataFrame) -> pd.DataFrame:
             ids.append(f.index[tk])
         else:
             var += h.tau_type ** 2
+        cids, cv_t, cv_d = circuit_ids(f, team, r.driver_id, r.season, r.round)
+        ids += cids
+        var += cv_t + cv_d
         ds = [k for k in drv_keys.get(r.driver_id, []) if k[2] <= r.season]
         if ds:
             last = max(ds, key=lambda k: k[2])
