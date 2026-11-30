@@ -133,9 +133,11 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - `f1model/backtest.py`: 92 races 2023-26, 10k sims, pre- and post-quali, from walk-forward contexts -> table `backtest_preds`; report `python -m scripts.summarize_step6` -> `data/step6_summary.txt`. `--baselines-only` recomputes baselines without sims.
 - Baselines: grid = empirical P(finish | grid slot) from earlier races (2018+, add-one, Sinkhorn-balanced; table covers 24 slots for 22-car 2026); lastrace = same table on previous race's finishing order (pre-quali baseline).
 - Rain in backtest = circuit wet-race climatology (shrunk, prior 4 races): archived Open-Meteo "forecasts" are near-same-day analyses (2025 Australia = 1.0) and would leak. Entry list = actual starters (small pre-quali leak).
-- Raw simulator tails too thin (drivers given <5% scored points/podium 2-3x more often). Fix: final = (1-w) sim + w baseline, w post 0.15 / pre 0.10 chosen on 2023-24; on 2025-26 out-of-sample improves podium Brier, points, position LL; win LL ~flat.
-- Results (all races, final_post vs base_grid): win LL 1.053 vs 1.439, podium Brier 0.0643 vs 0.0699, points Brier 0.144 vs 0.164, position LL 2.50 vs 2.66, exp-pos RMSE 4.10 vs 4.45. Beats baseline in every season (2025 podium/points only marginally) and in wet races. Pre-quali final beats lastrace baseline everywhere and even the post-quali grid baseline on points/position.
-- Remaining: favourites under-confident (P(win) 0.5-0.7 -> won 75%; pole P(win) 0.51 vs 0.61 real) -> QUALI_BETA higher helps win LL but hurts positions; consider a front-of-grid-specific term. Card overall weights still provisional (Step 4 said: set from Step 6).
+- Raw simulator tails too thin (drivers given <5% scored points/podium 2-3x more often). Fix: pool with the baseline. Linear 15% pooling lifted tails but cost the favourite (P 0.59 vs won 0.70). Final after quali = geometric pool sim^0.7 x grid^0.3, sharpened ^1.1, Sinkhorn per race; before quali = 0.9 sim + 0.1 last-race (geo gave nothing pre-quali on 2023-24). Chosen on 2023-24, checked on 2025-26.
+- Results (all races, final_post vs base_grid): win LL 1.022 vs 1.439, podium Brier 0.0639 vs 0.0699, points Brier 0.143 vs 0.164, position LL 2.51 vs 2.66, exp-pos RMSE 4.09 vs 4.45. Beats baseline in every season (2025 podium/points only marginally) and in wet races. Pre-quali final beats lastrace baseline everywhere and even the post-quali grid baseline on points/position.
+- Front-of-grid: separate QUALI_BETA for grid <= 1/3/6 tested -> helps 2025-26 win LL but hurts every 2023-24 score (2023-24 pole win already calibrated 56% vs 57.5%) -> not adopted (code removed). PACE_SCALE < 1: same pattern. Favourites now P 0.587 vs won 0.663 (was 0.556), pole P 0.553 vs 0.609.
+- Pre-quali favourite 2025-26 over-confident (P 0.32, won 0.24) - open.
+- Card overall weights now from walk-forward skills (cards.backtest_weights, 903 teammate pairs 2023-26, R^2 0.129): quali .47, race pace .32, tyres .11, attack .07, wet .03, defence 0, race craft 0. Bootstrap (by race): quali .29-.62, race pace .13-.49 always > 0; tyres > 0 in 94%, attack 84%, wet 64%, race craft 25%, defence 19%. The in-sample wet .18 / race craft .12 were overfit. Biggest card moves: Hadjar 81->94, Albon 86->79, Alonso 92->89.
 
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
@@ -158,4 +160,4 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Step 3 (core pace model) DONE 2026-11-30, reviewed; then 2018-2021 added (see above).
 - Step 4 (driver cards) DONE 2026-11-30, reviewed (awareness removed; sector-line battles added).
 - Step 5 (simulator) DONE 2026-11-30 (pole-sitter issue mostly fixed, DNF hazard fixed).
-- Step 6 (backtest) DONE 2026-11-30, awaiting review: beats grid baseline on all scores.
+- Step 6 (backtest) DONE 2026-11-30: beats grid baseline on all scores; card weights set from it; final pooling tuned.

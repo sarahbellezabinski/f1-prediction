@@ -37,11 +37,24 @@ from f1model.db import connect
 from scripts.build_contexts import OUT, load
 
 POINTS_POS = 10
-# Final forecast = (1-w) * simulator + w * baseline. The simulator's tails are
-# too thin (outsiders score points / podiums 2-3x more often than it says);
-# mixing in the empirical grid table fixes most of it. w picked on 2023-24,
-# checked out-of-sample on 2025-26.
-BLEND = {"post": ("model_post", "base_grid", 0.15), "pre": ("model_pre", "base_lastrace", 0.10)}
+# Final forecast = simulator pooled with a baseline. The simulator's tails are
+# too thin (outsiders score points / podiums 2-3x more often than it says).
+#  lin: (1-w) sim + w base
+#  geo: sim^(1-w) * base^w, then ^a (a > 1 sharpens), Sinkhorn-balanced per race.
+# Linear pooling lifted the tails but also took too much from the favourite
+# (P(win) 0.59 vs won 0.70); geometric + slight sharpening keeps more on the
+# favourite. Picked on 2023-24, checked out-of-sample on 2025-26.
+BLEND = {"post": ("model_post", "base_grid", "geo", 0.30, 1.1),
+         "pre": ("model_pre", "base_lastrace", "lin", 0.10, 1.0)}
+
+
+def pool(M, Bm, how, w, a=1.0):
+    """Combine simulator (M) and baseline (Bm) N x N position distributions."""
+    if how == "lin":
+        X = (1 - w) * M + w * Bm
+        return sinkhorn(X ** a) if a != 1 else X
+    X = np.exp((1 - w) * np.log(M + 1e-5) + w * np.log(Bm + 1e-5)) ** a
+    return sinkhorn(X)
 
 
 def results(con):
@@ -141,20 +154,19 @@ def load_preds(con):
     """Stored predictions plus the blended final_pre / final_post forecasts."""
     d = pd.read_sql_query("SELECT * FROM backtest_preds", con)
     d["dist"] = d.dist.map(lambda x: np.array(json.loads(x)))
-    key = ["season", "round", "driver_id"]
     extra = []
-    for mode, (m, b, w) in BLEND.items():
-        a = d[d.model == m].set_index(key)
-        bb = d[d.model == b].set_index(key).reindex(a.index)
-        if a.empty or bb.dist.isna().any():
-            continue
-        a = a.copy()
-        a["dist"] = [(1 - w) * x + w * y for x, y in zip(a.dist, bb.dist)]
-        a["p_win"] = [x[0] for x in a.dist]
-        a["p_pod"] = [x[:3].sum() for x in a.dist]
-        a["p_pts"] = [x[:POINTS_POS].sum() for x in a.dist]
-        a["model"] = f"final_{mode}"
-        extra.append(a.reset_index())
+    for mode, (m, b, how, w, a) in BLEND.items():
+        for _, g in d[d.model.isin([m, b])].groupby(["season", "round"]):
+            gm = g[g.model == m].sort_values("driver_id")
+            gb = g[g.model == b].set_index("driver_id").reindex(gm.driver_id)
+            if gm.empty or gb.dist.isna().any():
+                continue
+            X = pool(np.stack(gm.dist.values), np.stack(gb.dist.values), how, w, a)
+            t = gm.copy()
+            t["dist"] = list(X)
+            t["p_win"], t["p_pod"], t["p_pts"] = X[:, 0], X[:, :3].sum(1), X[:, :POINTS_POS].sum(1)
+            t["model"] = f"final_{mode}"
+            extra.append(t)
     return pd.concat([d] + extra, ignore_index=True)
 
 

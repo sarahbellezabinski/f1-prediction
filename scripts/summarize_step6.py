@@ -32,7 +32,7 @@ def main():
         print("Each race predicted from a context fitted only on earlier races; 10k sims.")
         print("Lower is better for every score. win_ll = -log P(actual winner);")
         print("pod/pts = podium / points (binary per driver); pos_ll = -log P(exact finishing position).")
-        print("final_* = 0.85/0.90 simulator + 0.15/0.10 baseline (weights chosen on 2023-24).\n")
+        print("final_post = geometric pool sim^0.7 x grid-baseline^0.3, sharpened ^1.1; final_pre = 0.9 sim + 0.1 last-race baseline (chosen on 2023-24).\n")
         print("ALL RACES"); print(table(d)[COLS].round(4).to_string()); print()
         for s in sorted(d.season.unique()):
             print(f"{s}"); print(table(d[d.season == s])[COLS].round(3).to_string()); print()

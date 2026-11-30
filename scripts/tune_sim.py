@@ -8,7 +8,7 @@ qualifying under several settings and score against the real result:
   pole win = mean simulated P(win) of the pole-sitter (real share printed too)
 
 usage: python -m scripts.tune_sim NAME=VALUE[,NAME=VALUE] ...   (sim module constants)
-       e.g.  python -m scripts.tune_sim base QUALI_BETA=0.6 QUALI_BETA=1.0
+       e.g.  python -m scripts.tune_sim --seasons=2023,2024 base QUALI_BETA=0.6 QUALI_BETA=1.0
 """
 import sys
 
@@ -20,12 +20,12 @@ from f1model.db import connect
 from scripts.build_contexts import OUT, load
 
 
-def races_with_ctx(con, dry_only=True):
+def races_with_ctx(con, dry_only=True, seasons=None):
     wet = SIM.P.wet_sessions(con)
     out = []
     for p in sorted(OUT.glob("*.pkl")):
         s, r = map(int, p.stem.split("_"))
-        if dry_only and (s, r, "R") in wet:
+        if (dry_only and (s, r, "R") in wet) or (seasons and s not in seasons):
             continue
         out.append((s, r))
     return out
@@ -56,6 +56,7 @@ def score(con, races, n_sims=2000, ctxs=None):
                          pod_brier=np.mean((dist[:, :3].sum(1) - pod) ** 2),
                          pos_ll=pos_ll,
                          pole_win_sim=dist[pole[0], 0] if len(pole) else np.nan,
+                         fav_p=dist[:, 0].max(), fav_won=float(dist[:, 0].argmax() == win),
                          pole_win_real=float(len(pole) and win == pole[0])))
     return pd.DataFrame(rows)
 
@@ -72,7 +73,9 @@ def apply(setting):
 
 def main(settings):
     con = connect()
-    races = races_with_ctx(con)
+    seasons = [int(x) for a in settings if a.startswith("--seasons=") for x in a[10:].split(",")]
+    settings = [a for a in settings if not a.startswith("--")]
+    races = races_with_ctx(con, seasons=seasons or None)
     ctxs = {x: load(*x) for x in races}
     print(f"{len(races)} dry races with walk-forward contexts")
     for st in settings or ["base"]:
@@ -82,7 +85,8 @@ def main(settings):
             setattr(SIM, k, v)
         m = d.mean(numeric_only=True)
         print(f"{st:40s} win LL {m.win_ll:.3f}  pod Br {m.pod_brier:.4f}  pos LL {m.pos_ll:.3f}  "
-              f"pole win sim {m.pole_win_sim:.3f} real {m.pole_win_real:.3f}  (n={len(d)})", flush=True)
+              f"pole win sim {m.pole_win_sim:.3f} real {m.pole_win_real:.3f}  "
+              f"fav P {m.fav_p:.3f} won {m.fav_won:.3f}  (n={len(d)})", flush=True)
 
 
 if __name__ == "__main__":
