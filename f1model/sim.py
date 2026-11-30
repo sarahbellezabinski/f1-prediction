@@ -361,6 +361,14 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
     opps = np.zeros(S_)
     lap_hazard = (mech + crash * (1 - LAP1_CRASH_SHARE)) / nlaps
     sidx = np.arange(S_)[:, None]
+    trace = {}
+
+    def _lead_gap(c, al):
+        k = np.sort(np.where(al, c, np.inf), axis=1)
+        return k[:, 1] - k[:, 0], np.where(al, c, np.inf).argmin(axis=1)
+
+    g, l1 = _lead_gap(cum, alive)
+    trace["gap1"], lead1 = g, l1
 
     for lap in range(2, nlaps + 1):
         in_sc = ((lap >= sc_start) & (lap < sc_start + SC_LAPS)) | \
@@ -458,12 +466,16 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
         dnf_lap[out] = lap
         alive &= ~out
         cum = np.where(alive, new, cum)
+        if lap in (5, 10):
+            g, ld = _lead_gap(cum, alive)
+            trace[f"gap{lap}"] = g
+            trace[f"lead{lap}_same"] = ld == lead1
 
     # ---- classification: finishers by time, then DNFs by laps completed
     key = np.where(alive, cum, 1e9 + (nlaps + 2 - dnf_lap) * 1e6 + cum)
     pos = key.argsort(axis=1).argsort(axis=1) + 1                     # 1 = winner
     if return_raw:
-        return pos, alive, passes, n_sc, wet, opps, order1
+        return pos, alive, passes, n_sc, wet, opps, order1, trace
     return summarise(rs, pos, alive)
 
 
