@@ -1,0 +1,5 @@
+pandas>=2.2
+numpy>=2.0
+requests>=2.32
+requests-cache>=1.2
+fastf1>=3.10

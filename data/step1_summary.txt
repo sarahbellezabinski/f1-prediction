@@ -1,0 +1,198 @@
+
+======== 1. Coverage per season ======================================
+ season  gp_scheduled  gp_run  jol_results  jol_quali  jol_sprint  jol_pit  ti_race  ti_quali  ti_fp_sessions  ti_sprint_sessions
+   2022            22      22           22         22           3       22       22        22              63                   3
+   2023            22      22           22         22           6       22       22        22              54                  12
+   2024            24      24           24         24           6       24       24        24              60                  12
+   2025            24      24           24         24           6       24       24        24              60                  12
+   2026            23      22           22         22           6       22       22        22              54                  12
+
+======== Row counts ==================================================
+  races                  115
+  results              2,874
+  qualifying           2,317
+  pitstops             4,264
+  ti_sessions            570
+  ti_laps            313,382
+  ti_track_status      5,456
+  ti_rcm              30,131
+  ti_weather          56,803
+  ti_drivers          11,550
+  laps by session type: {'FP1': 53651, 'FP2': 46521, 'FP3': 33063, 'Q': 36817, 'R': 127049, 'S': 10513, 'SQ': 5768}
+
+======== 2. Gaps / data quality (race + quali laps) ==================
+session   laps  pct_no_time  pct_no_compound  pct_no_tyre_age  pct_no_track_status  pct_no_position  pct_unlinked_driver  pct_not_accurate
+    FP1  53651         20.8              1.3              0.3                  0.3            100.0                 5.60              37.0
+    FP2  46521         18.5              4.2              0.1                  0.0            100.0                 0.06              35.1
+    FP3  33063         23.9              0.1              0.1                  0.1            100.0                 0.00              44.3
+      Q  36817         31.4              0.1              0.0                  0.0            100.0                 0.00              57.2
+      R 127049          0.3              0.8              1.1                  0.0              0.2                 0.00              14.1
+      S  10513          8.3              0.1              0.1                  0.0              0.2                 0.00              14.8
+     SQ   5768         28.6              0.2              0.2                  0.2            100.0                 0.00              50.0
+  (no time / no position in FP and quali is expected: in/out laps have no time, and positions only exist in races)
+
+Race/sprint sessions with >5% missing compound or >10% missing lap time/status:
+ season  round session  pct_no_compound  pct_no_time  pct_no_status
+   2022     11       R             23.0          0.0            0.0
+   2023      4       S              0.0         24.0            0.0
+   2023     12       S              0.0         28.0            0.0
+   2023     17       S              0.0         11.0            0.0
+   2024      6       S              0.0         13.0            0.0
+   2025      6       R             44.0          0.0            0.0
+   2025      6       S              0.0         15.0            0.0
+   2025     13       R              6.0          0.0            0.0
+   2025     19       S              0.0         19.0            0.0
+   2026     17       S              0.0         32.0            0.0
+
+Known data issues (data_flags):
+ season  round session          issue                         detail
+   2022     11       R  tyre_data_gap 299 of 1324 laps lack compound
+   2023     11     FP1 no_driver_code                       130 laps
+   2025      6       R  tyre_data_gap 446 of 1005 laps lack compound
+   2025     13       R  tyre_data_gap   57 of 879 laps lack compound
+   2026     16       R  tyre_data_gap  59 of 1148 laps lack compound
+
+Drivers in lap data not linked to a Jolpica driver_id (FP1 reserve drivers expected):
+ season driver_code driver_number  laps
+   2026         HER            25   142
+   2023         NaN           NaN   130
+   2026         FOR            67   104
+   2026         BRO            46    99
+   2025         HIR            50    98
+   2026         CRA            34    97
+   2022         SAR            45    96
+   2022         KUB            88    81
+   2025         ARO            61    79
+   2026         VES            72    76
+   2025         LIN            36    74
+   2025         BRO            46    69
+   2026         BEG            38    68
+   2026         IWA            36    68
+   2025         IWA            40    59
+
+======== 3. Cross-check: archive vs official (Jolpica) ===============
+  driver-races compared: 2,322
+  lap count matches exactly: 98.6%   within 1 lap: 99.8%
+  finishers whose on-road (last-lap) position == official classified position: 85.0%  (n=1973)
+    (differences are mostly post-race time penalties; both are kept)
+  driver-races with >1 lap mismatch: 5
+ season  round  driver_id  jol_laps  ti_laps  jol_pos  ti_last_pos       status
+   2024     21 hulkenberg         0       30       20         18.0 Disqualified
+   2025      2    leclerc         0       56       18          5.0 Disqualified
+   2025      2   hamilton         0       56       19          6.0 Disqualified
+   2025      2      gasly         0       56       20         11.0 Disqualified
+   2025      4 hulkenberg         0       57       20         15.0 Disqualified
+  quali best lap: archive vs official within 0.01s: 99.6% (n=2254)
+
+======== 4. Finishing status (DNF reasons) ===========================
+               s    n
+ Finished/Lapped 1973
+         Retired  239
+   Did not start   18
+Collision damage   14
+        Accident   11
+    Disqualified   10
+       Collision   10
+          Engine    7
+      Power Unit    6
+      Hydraulics    4
+         Gearbox    4
+        Withdrew    3
+       Undertray    3
+  Water pressure    2
+      Water leak    2
+
+======== 5. Safety cars / VSC / red flags per season (races) =========
+ season  races  races_with_sc  races_with_vsc  races_with_red
+   2022     22             16              15               3
+   2023     22             13              10               4
+   2024     24              9               8               3
+   2025     24             13               9               1
+   2026     22             11              15               5
+
+======== 6. Wet sessions (rain recorded, or intermediate/wet tyres used) 
+ season  round                      race_name session  pct_laps_raining  pct_laps_inter_wet
+   2022      4      Emilia Romagna Grand Prix       Q              12.0                29.0
+   2022      4      Emilia Romagna Grand Prix       R               0.0                29.0
+   2022      7              Monaco Grand Prix       R              41.0                34.0
+   2022      9            Canadian Grand Prix       Q              62.0                99.0
+   2022     10             British Grand Prix       Q              67.0               100.0
+   2022     13           Hungarian Grand Prix       R              28.0                 0.0
+   2022     17           Singapore Grand Prix       Q               0.0                78.0
+   2022     17           Singapore Grand Prix       R               0.0                62.0
+   2022     18            Japanese Grand Prix       R              93.0               100.0
+   2022     21           São Paulo Grand Prix       Q               4.0                33.0
+   2023      6              Monaco Grand Prix       R              20.0                29.0
+   2023      7             Spanish Grand Prix       Q              14.0                 0.0
+   2023      8            Canadian Grand Prix       Q              18.0                85.0
+   2023      9            Austrian Grand Prix       S               8.0                84.0
+   2023     10             British Grand Prix       Q              28.0                 1.0
+   2023     12             Belgian Grand Prix       Q               0.0                62.0
+   2023     12             Belgian Grand Prix       R              14.0                 0.0
+   2023     12             Belgian Grand Prix       S               9.0               100.0
+   2023     12             Belgian Grand Prix      SQ               0.0                77.0
+   2023     13               Dutch Grand Prix       Q              18.0                84.0
+   2023     13               Dutch Grand Prix       R              21.0                24.0
+   2024      5             Chinese Grand Prix      SQ              14.0                22.0
+   2024      9            Canadian Grand Prix       R              25.0                67.0
+   2024     12             British Grand Prix       Q               9.0                22.0
+   2024     12             British Grand Prix       R              45.0                24.0
+   2024     13           Hungarian Grand Prix       Q              84.0                 0.0
+   2024     14             Belgian Grand Prix       Q              45.0               100.0
+   2024     21           São Paulo Grand Prix       Q              77.0                99.0
+   2024     21           São Paulo Grand Prix       R              72.0               100.0
+   2024     21           São Paulo Grand Prix       S              55.0                 0.0
+   2025      1          Australian Grand Prix       R              32.0                81.0
+   2025      6               Miami Grand Prix       S               0.0                70.0
+   2025     12             British Grand Prix       R              10.0                74.0
+   2025     13             Belgian Grand Prix       R               0.0                27.0
+   2025     22           Las Vegas Grand Prix       Q              47.0               100.0
+   2026     12               Dutch Grand Prix       Q              10.0                 0.0
+   2026     12               Dutch Grand Prix       R              12.0                 0.0
+   2026     16 Bahrain Grand Prix in Malaysia       R               0.0                11.0
+   2026     17           Singapore Grand Prix       S               0.0               100.0
+   2026     20           Brazilian Grand Prix       Q              42.0               100.0
+   2026     20           Brazilian Grand Prix       R               1.0                36.0
+
+======== 7. Sanity: wins / poles / podiums 2022-2026 =================
+               driver  wins  podiums  started_p1  starts
+       Max Verstappen    55       80          38     114
+         Lando Norris    14       46          19     114
+Andrea Kimi Antonelli    10       20           7      46
+        Oscar Piastri     9       30           6      92
+       George Russell     8       32          14     114
+      Charles Leclerc     7       43          18     114
+         Sergio Pérez     4       24           3      90
+         Carlos Sainz     4       23           6     113
+       Lewis Hamilton     3       27           2     114
+      Fernando Alonso     0        8           0     114
+
+2026 wins by driver:
+    driver     team  wins
+ Antonelli Mercedes    10
+Verstappen Red Bull     4
+    Norris  McLaren     3
+   Russell Mercedes     3
+  Hamilton  Ferrari     1
+   Leclerc  Ferrari     1
+
+======== 8. 2026 grid and calendar checks ============================
+            team                      drivers  races
+  Alpine F1 Team              Colapinto,Gasly     22
+    Aston Martin                Alonso,Stroll     22
+            Audi         Bortoleto,Hülkenberg     22
+Cadillac F1 Team                 Bottas,Pérez     22
+         Ferrari             Hamilton,Leclerc     22
+    Haas F1 Team Bearman,Ocon,Hirakawa,Camara     22
+         McLaren               Norris,Piastri     22
+        Mercedes            Antonelli,Russell     22
+      RB F1 Team      Lindblad,Lawson,Tsunoda     22
+        Red Bull     Hadjar,Verstappen,Lawson     22
+        Williams                  Albon,Sainz     22
+
+ round                      race_name circuit_id archive_location       date
+    14             Spanish Grand Prix    madring           Madrid 2026-09-13
+    15          Azerbaijan Grand Prix       baku             Baku 2026-09-26
+    16 Bahrain Grand Prix in Malaysia     sepang     Kuala Lumpur 2026-10-04
+    17           Singapore Grand Prix marina_bay       Marina Bay 2026-10-11
+    23           Abu Dhabi Grand Prix yas_marina              NaN 2026-12-06

@@ -1,0 +1,7 @@
+# rebuildable / large (see CLAUDE.md "Refresh" commands)
+data/*.sqlite*
+data/*.log
+cache/
+external/
+__pycache__/
+*.pyc
