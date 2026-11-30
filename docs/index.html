@@ -373,7 +373,7 @@ table.heat td.c.na{background:repeating-linear-gradient(45deg,var(--panel2) 0 3p
     <div class="panel">
       <div class="controls" style="margin-top:0;justify-content:space-between">
         <select id="tr-circ" aria-label="Circuit"></select>
-        <div class="legend" style="margin-top:0"><span><i class="dot" style="background:var(--pink);border:0"></i>race</span><span><i class="dot" style="background:var(--redhi);border:0;border-radius:2px;width:4px"></i>quali</span></div>
+        <div class="seg" role="group" aria-label="Session"><button type="button" data-tk="race" aria-pressed="true">RACE</button><button type="button" data-tk="quali" aria-pressed="false">QUALI</button></div>
       </div>
       <h2 id="tr-title" style="margin-top:14px">Who loves this track</h2>
       <p class="note" id="tr-note"></p>
@@ -799,14 +799,16 @@ function renderTracks(T) {
     const q = r.q == null ? "" : `<span class="q" style="left:${(50 + Math.max(-50, Math.min(50, 50 * r.q / mx))).toFixed(1)}%" title="quali ${sgn(r.q)} s"></span>`;
     return `<div class="drow"><span class="nm">${esc(r.label)}</span><span class="dtrack"><span class="bar ${r.v >= 0 ? "pos" : "neg"}" style="left:${left.toFixed(1)}%;width:${w.toFixed(1)}%"></span>${q}</span><span class="v">${sgn(r.v)} s</span></div>`;
   }).join("");
+  let tkind = "race";
+  document.querySelectorAll("[data-tk]").forEach(b => b.onclick = () => { tkind = b.dataset.tk; document.querySelectorAll("[data-tk]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); showCirc($("tr-circ").value); });
   const showCirc = c => {
     $("tr-circ").value = c;
     const cur = Object.entries(T.teams).filter(([, v]) => v[c]);
     const useCur = cur.length > 0, src = useCur ? T.teams : T.prev_teams;
-    const rows = Object.entries(src).filter(([, v]) => v[c]).map(([t, v]) => ({label: t, v: v[c].race ?? 0, q: v[c].quali ?? null})).sort((a, b) => b.v - a.v);
-    const mx = Math.max(0.08, ...rows.map(r => Math.max(Math.abs(r.v), Math.abs(r.q || 0))));
-    $("tr-title").textContent = rows.length ? `Who loves ${nm(c)}` : `${nm(c)}`;
-    $("tr-note").textContent = !rows.length ? "No data for these cars here yet." : useCur ? `2026 cars, from this season's visit. Lap ≈ ${T.lap[c] ? T.lap[c].toFixed(0) : "90"} s.` :
+    const rows = Object.entries(src).filter(([, v]) => v[c] && v[c][tkind] != null).map(([t, v]) => ({label: t, v: v[c][tkind]})).sort((a, b) => b.v - a.v);
+    const mx = Math.max(0.08, ...rows.map(r => Math.abs(r.v)));
+    $("tr-title").textContent = rows.length ? `Who loves ${nm(c)}${tkind === "quali" ? " over one lap" : ""}` : `${nm(c)}`;
+    $("tr-note").textContent = !rows.length ? "No data for these cars here yet." : useCur ? `${tkind === "race" ? "Race pace" : "Qualifying pace"} of the 2026 cars vs their usual level, from this season's visit. Right of the line = quicker than usual. Lap ≈ ${T.lap[c] ? T.lap[c].toFixed(0) : "90"} s.` :
       `The 2026 cars haven't raced here yet, so the model treats every car as normal here this year. Shown: the 2022–25 cars, for reference.`;
     $("tr-teams").innerHTML = bars(rows, mx);
     const ds = Object.entries(T.drivers).map(([d, l]) => { const x = l.find(y => y.c === c); return x ? {label: T.driver_names[d].split(" ").slice(-1)[0], v: x.s, n: x.n} : null; }).filter(Boolean).sort((a, b) => b.v - a.v);
