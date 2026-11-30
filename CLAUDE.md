@@ -78,12 +78,24 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Tyre data gaps (whole stints missing, stint numbers also wrong) are recorded in `data_flags`; exclude those races from tyre analysis. Not imputed.
 - 2026 mid-season changes seen in data: Hadjar out R12–14 (Lawson to Red Bull, Tsunoda in RB); Ocon out from R19 (Hirakawa R19, Camara R20–22).
 
+## Step 2 decisions / findings
+- Track features averaged over 2022–25 dry qualis (one regulation era). 2026-only circuits (madring, sepang) are mapped onto the 2022–25 scale via per-feature linear fit on circuits raced in both 2025 and 2026 (feature corr 0.64–1.0).
+- corners.json is empty for madring & sepang -> corners detected from x/y heading change (validated vs official markers: slow/med/fast per-km corr 0.98/0.89/0.89).
+- Corners where throttle never drops below 95% are "flat kinks", not corners. Bands: slow <130, medium 130–200, fast >=200 km/h.
+- k=5 track types: slow_twisty, mixed, medium_speed, street_straights, high_speed. Silhouette only ~0.3 (tracks are a continuum) -> pace model should shrink type effects toward the overall car strength.
+- Overtaking: 27k opportunities, 12.2% pass. Difficulty stable within 2022–25 (split-half rank corr 0.83) but only 0.41 vs 2026 (no DRS, new rules) -> consider an era-specific overtaking term in Step 5 if the backtest supports it.
+- Covariates (log-odds): gap -4.9/s, pace +1.13 per 1% faster, tyre +1.0 per 10 laps fresher; season effect 2025 -0.4 vs 2022, 2026 ~= 2022.
+
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
 - `f1model/ingest_jolpica.py` — schedule, race/sprint results, quali, grid, status, pit stops (`--laps` also pulls Jolpica lap times; not needed). Cached in `cache/jolpica.sqlite`.
 - `f1model/ingest_tracinginsights.py` — sparse-clones archives into `external/ti<year>/`, loads ti_* tables, links driver_id, writes data_flags. Needs Jolpica schedule loaded first.
+- `f1model/track_types.py` — Step 2a: dry-quali telemetry (top-5 laps per session) -> circuit features -> Ward clusters (k=5) -> `track_features` (incl. `track_type`).
+- `f1model/overtaking.py` — Step 2b: green-flag within-1s opportunities -> regularised logistic model -> `overtaking_opportunities`, `overtaking_difficulty`.
+- `scripts/summarize_step2.py` — Step 2 report (`data/step2_summary.txt`).
 - `scripts/summarize_step1.py` — coverage / quality / cross-check report (output saved to `data/step1_summary.txt`).
-- Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`.
+- Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking`.
 
 ## Progress log
-- Step 1 (data) DONE 2026-11-30, awaiting review. 2022–2026 through Qatar 2026 (R22). Abu Dhabi (R23, 6 Dec) not yet run.
+- Step 1 (data) DONE 2026-11-30, reviewed & confirmed (2026 lineup changes confirmed by user). 2022–2026 through Qatar 2026 (R22). Abu Dhabi (R23, 6 Dec) not yet run.
+- Step 2 (track types + overtaking difficulty) DONE 2026-11-30, awaiting review.

@@ -1,0 +1,82 @@
+=== Track types (k=5, Ward clustering on 8 standardized features) ===
+
+-- high_speed  (n=8)
+   circuit_id  avg_speed  full_throttle_share  longest_flat_m  slow_per_km  medium_per_km  fast_per_km  mean_corner_speed  n_sessions  source
+       suzuka     234.75                 0.71         1240.00         0.52           0.78         1.08             180.13           4 2022-25
+       losail     238.04                 0.71          926.67         0.19           0.99         0.80             190.44           3 2022-25
+red_bull_ring     239.19                 0.74          775.00         0.47           0.58         0.58             171.39           4 2022-25
+          spa     243.55                 0.76         1840.00         0.58           0.79         0.36             159.15           2 2022-25
+  albert_park     245.22                 0.76         1318.75         0.57           0.57         0.76             176.66           4 2022-25
+  silverstone     246.86                 0.76         1525.00         0.86           0.17         0.52             165.25           1 2022-25
+       jeddah     249.60                 0.79         1090.62         0.49           0.66         0.74             181.98           4 2022-25
+        monza     259.88                 0.81         1047.50         0.69           0.43         0.35             151.15           4 2022-25
+
+-- medium_speed  (n=6)
+circuit_id  avg_speed  full_throttle_share  longest_flat_m  slow_per_km  medium_per_km  fast_per_km  mean_corner_speed  n_sessions  source
+   bahrain     214.58                 0.72          635.00         1.07           0.79         0.56             142.69           4 2022-25
+villeneuve     219.03                 0.75         1035.00         0.93           1.62         0.00             124.55           1 2022-25
+ catalunya     225.61                 0.71          743.33         0.72           1.44         0.36             157.38           3 2022-25
+yas_marina     226.18                 0.75         1018.75         0.91           0.81         0.19             136.84           4 2022-25
+    ricard     227.54                 0.70         1160.00         0.69           1.39         0.00             140.53           1 2022-25
+     imola     234.98                 0.75          785.00         0.72           1.33         0.61             168.75           2 2022-25
+
+-- mixed  (n=7)
+circuit_id  avg_speed  full_throttle_share  longest_flat_m  slow_per_km  medium_per_km  fast_per_km  mean_corner_speed  n_sessions      source
+  americas     209.29                 0.66         1000.00         1.29           0.41         0.78             149.04           4     2022-25
+  shanghai     210.43                 0.69         1340.00         1.57           0.56         0.19             123.58           2     2022-25
+    sepang     212.16                 0.71          731.58         1.26           0.63         0.92             169.42           0 2026 mapped
+   madring     214.97                 0.66          902.08         1.97           0.81         0.93             159.92           0 2026 mapped
+interlagos     218.23                 0.69          972.50         1.30           0.35         0.47             141.99           2     2022-25
+ zandvoort     218.29                 0.65          738.33         1.18           0.39         0.79             160.77           3     2022-25
+     miami     219.87                 0.70         1306.25         1.64           0.52         0.56             135.66           4     2022-25
+
+-- slow_twisty  (n=4)
+ circuit_id  avg_speed  full_throttle_share  longest_flat_m  slow_per_km  medium_per_km  fast_per_km  mean_corner_speed  n_sessions  source
+     monaco     166.43                 0.55          522.50         2.97           1.60         0.38             116.75           4 2022-25
+ marina_bay     195.50                 0.62          676.67         1.70           1.23         0.41             131.06           3 2022-25
+  rodriguez     198.72                 0.61         1039.38         2.42           1.12         0.29             124.38           4 2022-25
+hungaroring     204.46                 0.61          551.67         1.38           1.15         0.46             148.41           3 2022-25
+
+-- street_straights  (n=2)
+circuit_id  avg_speed  full_throttle_share  longest_flat_m  slow_per_km  medium_per_km  fast_per_km  mean_corner_speed  n_sessions  source
+      baku      211.2                 0.74         1861.67         2.24           0.11         0.06             108.47           3 2022-25
+     vegas      238.8                 0.79         1772.50         1.46           0.00         0.16             115.31           2 2022-25
+
+=== Type averages ===
+                  avg_speed  full_throttle_share  longest_flat_m  slow_per_km  fast_per_km  mean_corner_speed  adj_pass_prob
+track_type                                                                                                                  
+high_speed          244.635                0.755        1220.443        0.545        0.649            172.018          0.066
+medium_speed        224.652                0.728         896.181        0.839        0.287            145.122          0.086
+mixed               214.748                0.678         998.678        1.458        0.662            148.626          0.064
+slow_twisty         191.278                0.599         697.552        2.118        0.386            130.150          0.042
+street_straights    224.999                0.764        1817.083        1.851        0.109            111.891          0.047
+
+=== Overtaking difficulty (adjusted pass prob per opportunity: 0.6s behind, 0.2% faster, equal tyres, 2025 race) ===
+   circuit_id       track_type  races  opportunities  passes  raw_pass_rate  adj_pass_prob  difficulty
+       monaco      slow_twisty      5           1488      20            1.3            0.5       100.0
+      madring            mixed      1            163      10            6.1            1.3        96.0
+    zandvoort            mixed      5           1495     144            9.6            2.2        93.0
+   villeneuve     medium_speed      5           1583     143            9.0            2.5        89.0
+         baku street_straights      5           1098     105            9.6            2.7        85.0
+   interlagos            mixed      5           1877     236           12.6            4.0        81.0
+  albert_park       high_speed      5            880      97           11.0            4.0        78.0
+   marina_bay      slow_twisty      5           1064      88            8.3            4.2        74.0
+       jeddah       high_speed      4            785     100           12.7            4.4        70.0
+        imola     medium_speed      3            835      93           11.1            4.8        67.0
+  hungaroring      slow_twisty      5           1003     142           14.2            5.2        63.0
+       ricard     medium_speed      1            234      21            9.0            5.6        59.0
+        miami            mixed      5           1428     163           11.4            5.8        56.0
+       losail       high_speed      4           1005     102           10.1            6.1        52.0
+        monza       high_speed      5           1210     165           13.6            6.2        48.0
+red_bull_ring       high_speed      5           1624     192           11.8            6.7        44.0
+        vegas street_straights      4           1038     199           19.2            6.7        41.0
+       suzuka       high_speed      5            822     104           12.7            6.8        37.0
+    rodriguez      slow_twisty      5           1192     155           13.0            6.9        33.0
+  silverstone       high_speed      5            979     110           11.2            8.3        30.0
+     shanghai            mixed      3           1058     149           14.1            8.8        26.0
+          spa       high_speed      5           1069     149           13.9            9.9        22.0
+       sepang            mixed      1            159      40           25.2           11.1        19.0
+      bahrain     medium_speed      4            754     110           14.6           11.1        15.0
+     americas            mixed      5           1100     185           16.8           11.5        11.0
+    catalunya     medium_speed      5            765     166           21.7           12.6         7.0
+   yas_marina     medium_speed      4            747     152           20.3           15.2         4.0
