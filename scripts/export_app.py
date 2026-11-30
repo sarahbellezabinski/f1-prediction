@@ -5,6 +5,7 @@
   swaps.json     every pairwise seat swap for the next race (single-race sims)
   seasons.json   a few featured whole-season swaps
   record.json    Step 6 backtest scores, calibration, favourites
+  tracks.json    car strength at each circuit (team x circuit) and drivers' favourite tracks
 
 usage: python -m scripts.export_app [--sims N] [--season-sims N] [--no-swaps]
 """
@@ -17,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from f1model import backtest as B
+from f1model import pace as P
 from f1model import forecast as F
 from f1model import sim as SIM
 from f1model import swap as W
@@ -26,13 +28,17 @@ OUT = ROOT / "app" / "data"
 TEAM_SHORT = {"mercedes": "Mercedes", "mclaren": "McLaren", "red_bull": "Red Bull",
               "ferrari": "Ferrari", "rb": "Racing Bulls", "alpine": "Alpine", "haas": "Haas",
               "audi": "Audi", "williams": "Williams", "aston_martin": "Aston Martin",
-              "cadillac": "Cadillac"}
+              "cadillac": "Cadillac", "sauber": "Audi"}
 SKILLS = ["quali_pace", "race_pace", "tyre_mgmt", "attack", "defence", "wet", "racecraft"]
 FEATURED = [("max_verstappen", "russell"), ("norris", "leclerc"), ("hamilton", "antonelli")]
 
 
 def r3(x):
     return float(np.round(x, 4))
+
+
+def drivers_tbl(con):
+    return pd.read_sql_query("SELECT driver_id, code, given_name, family_name FROM drivers", con).set_index("driver_id")
 
 
 def drivers(con):
@@ -126,6 +132,59 @@ def export_seasons(con, n):
     return dict(season=season, rounds=len(rounds), sims=n, swaps=out)
 
 
+def circuit_names(con):
+    r = pd.read_sql_query("SELECT season, round, circuit_id, race_name FROM races ORDER BY season, round", con)
+    last = r.groupby("circuit_id").race_name.last()
+    nm = {c: n.replace(" Grand Prix", "") for c, n in last.items()}
+    nm.update({"sepang": "Malaysia", "madring": "Madrid", "yas_marina": "Abu Dhabi",
+               "red_bull_ring": "Austria", "americas": "Austin", "rodriguez": "Mexico City",
+               "interlagos": "São Paulo", "vegas": "Las Vegas", "albert_park": "Melbourne",
+               "villeneuve": "Montréal", "catalunya": "Barcelona", "hungaroring": "Budapest",
+               "marina_bay": "Singapore", "losail": "Qatar", "jeddah": "Jeddah", "baku": "Baku",
+               "zandvoort": "Zandvoort", "silverstone": "Silverstone", "spa": "Spa", "monza": "Monza",
+               "shanghai": "Shanghai", "suzuka": "Suzuka", "monaco": "Monaco", "bahrain": "Bahrain",
+               "imola": "Imola", "ricard": "Paul Ricard", "portimao": "Portimão", "mugello": "Mugello",
+               "nurburgring": "Nürburgring", "istanbul": "Istanbul", "sochi": "Sochi", "miami": "Miami",
+               "hockenheimring": "Hockenheim", "losail": "Qatar"})
+    return nm
+
+
+def export_tracks(con, race):
+    """Track-specific terms of the current full fit, in seconds per lap (+ = faster):
+    each team's car at each circuit vs its usual level (current regulation era),
+    and each driver's affinity for a circuit (race pace)."""
+    ctx = W.full_context(con)
+    fr, fq = ctx.fr, ctx.fq
+    season = race[0]
+    era = P.era(season, fr.hyper)
+    cal = pd.read_sql_query("SELECT round, circuit_id FROM races WHERE season=? ORDER BY round",
+                            con, params=(season,))
+    names = circuit_names(con)
+    base = {c: ctx.tracks.get(c, {}).get("base", 90.0) for c in names}
+    sec = lambda c, pct: r3(-pct / 100 * base.get(c, 90.0))          # % slower -> s/lap faster
+    teams, prev = {}, {}
+    for f, key in ((fr, "race"), (fq, "quali")):
+        for k, i in f.index.items():
+            if k[0] == "circ" and k[2] in (era, era - 1):
+                tgt = teams if k[2] == era else prev
+                tgt.setdefault(k[1], {}).setdefault(k[3], {})[key] = sec(k[3], f.mean[i])
+    grid = SIM.entries_for(con, race[0], race[1])
+    nobs = fr.obs.groupby(["driver_id", "circuit_id"]).size()
+    drivers = {}
+    for k, i in fr.index.items():
+        if k[0] == "dcirc" and k[1] in set(grid.driver_id):
+            drivers.setdefault(k[1], []).append(dict(c=k[2], s=sec(k[2], fr.mean[i]),
+                                                     n=int(nobs.get((k[1], k[2]), 0))))
+    D = drivers_tbl(con)
+    return dict(season=season, next=race[4],
+                calendar=[dict(round=int(r), id=c, name=names.get(c, c)) for r, c in zip(cal["round"], cal.circuit_id)],
+                names=names, lap=dict((c, r3(b)) for c, b in base.items()),
+                teams={TEAM_SHORT.get(t, t): v for t, v in teams.items()},
+                prev_teams={TEAM_SHORT.get(t, t): v for t, v in prev.items() if t in teams},
+                driver_names={d: f"{D.given_name[d]} {D.family_name[d]}" for d in drivers},
+                drivers=drivers)
+
+
 def export_record(con):
     d = B.load_preds(con)
     sc = B.score(d)
@@ -165,7 +224,7 @@ def main(a):
     race = next_race(con)
     D.loc["_"] = ["", "", ""]
     out = {"forecast": export_forecast(con, D, race), "cards": export_cards(con, D, race),
-           "record": export_record(con)}
+           "record": export_record(con), "tracks": export_tracks(con, race)}
     if "--no-swaps" not in a:
         out["swaps"] = export_swaps(con, D, race, n)
         out["seasons"] = export_seasons(con, ns)
