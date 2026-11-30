@@ -91,10 +91,14 @@ def backtest_weights(con, pop, wet_level=True):
     res = pd.read_sql_query("""SELECT season, round, driver_id, constructor_id, position_order
         FROM results WHERE session_type='race' AND status <> 'Did not start'""", con)
     rows = []
+    tyre_all = S.tyre_obs(con, **S.CARD_TYRE)              # card tyre measure, filtered per race
     for p in sorted(OUT.glob("*.pkl")):
         s, r = map(int, p.stem.split("_"))
         ctx = load(s, r)
         sk = _ctx_skills(ctx)
+        u = ctx.until
+        o = tyre_all[(tyre_all.season < u[0]) | ((tyre_all.season == u[0]) & (tyre_all["round"] <= u[1]))]
+        sk["tyre_mgmt"] = dict(zip(*S.tyre_fit(o)[["driver_id", "est"]].values.T))
         if wet_level is not None:                    # card wet = level vs teammate (not the rain bonus)
             w, _ = S.wet_skill(con, ctx.until, relative=False)
             sk["wet"] = dict(zip(w.driver_id, w.est))

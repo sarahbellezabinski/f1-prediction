@@ -84,8 +84,13 @@ def pace_skill(con, kind):
 
 
 # ---------------------------------------------------------- tyre management
-TYRE_PRACTICE = False      # add practice long runs as extra stints (see scripts/tune_tyres.py)
-TYRE_RACE_WEIGHT = 1.0     # relative weight of a race stint vs a practice long run
+TYRE_PRACTICE = False      # simulator default: race stints only (cached contexts use this)
+TYRE_RACE_WEIGHT = 1.0
+# Driver card: practice long runs + race stints at 1/10 weight (scripts/tune_tyres.py,
+# walk-forward 2023-26): split-half reliability 0.68 -> 0.80, predictive R^2 alone
+# 0.023 -> 0.027. Practice-only predicted best (0.050) but reliability 0.56 and its
+# edge over this mix was not conclusive (bootstrap P 0.81).
+CARD_TYRE = dict(practice=True, race_weight=0.1)
 
 
 def _stint_slopes(c, min_laps, min_span):
@@ -433,7 +438,7 @@ def racecraft_skill(con, until=None, tau=0.6):
 # -------------------------------------------------------------------- all
 def all_skills(con, until=None) -> dict:
     out = {"quali_pace": pace_skill(con, "quali"), "race_pace": pace_skill(con, "race")}
-    out["tyre_mgmt"], _ = tyre_skill(con, until)
+    out["tyre_mgmt"] = tyre_fit(tyre_obs(con, until, **CARD_TYRE))        # card measure
     battles, _ = battle_skills(con, until)
     out.update(battles)
     out["wet"], _ = wet_skill(con, until, relative=False)      # card: wet pace vs teammate
