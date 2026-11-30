@@ -6,6 +6,10 @@ crash rate) from the driver, a swap is just an edited entry list:
   swap A B      A and B exchange seats (every race both are entered)
   put A B       A takes B's seat; B sits out (A may be a driver not on the
                 current grid, e.g. a reserve or a retired driver with data)
+Car / driver uncertainty is drawn once per simulated season (sim.ParamDraws)
+and shared by every race and by both line-ups, plus a small per-driver
+season-form term (sim.SEASON_FORM_SD); only race-day form is new each race.
+(Independent draws per race made season totals far too narrow.)
 The swapped and the real line-ups are simulated with the same context,
 seed and conditions, BEFORE qualifying (qualifying is simulated too, since a
 different driver qualifies the car differently), so the difference is the
@@ -75,13 +79,23 @@ def simulate_rounds(con, ctx, season, rounds, ops, n_sims=10000):
     done = {r for (r,) in con.execute("SELECT DISTINCT round FROM results WHERE season=? AND "
                                       "session_type='race'", (season,))}
     out = {"real": {}, "swap": {}}
+    entries = {}
     for r in rounds:
         e = SIM.entries_for(con, season, r)[["driver_id", "constructor_id"]]
+        entries[r] = {"real": e, "swap": apply_swaps(e, ops)}
+    # car / driver uncertainty drawn once per simulated season and shared by all
+    # races and by both line-ups (independent draws per race made seasons too narrow)
+    rows_all = pd.concat([ent.assign(season=season, round=r) for r, d in entries.items()
+                          for ent in d.values()], ignore_index=True)
+    draws = (SIM.ParamDraws(ctx.fr, rows_all, n_sims, seed=season),
+             SIM.ParamDraws(ctx.fq, rows_all, n_sims, seed=season + 1))
+    for r in rounds:
         rain = (1.0 if (season, r, "R") in wet else 0.0) if r in done else \
             B.wet_rate(con, races, season, r)
-        for name, ent in (("real", e), ("swap", apply_swaps(e, ops))):
+        for name, ent in entries[r].items():
             rs = SIM.race_setup(con, ctx, season, r, ent, grid=None, rain_prob=rain)
-            pos = SIM.simulate(ctx, rs, n_sims=n_sims, seed=season * 100 + r, return_raw=True)[0]
+            pos = SIM.simulate(ctx, rs, n_sims=n_sims, seed=season * 100 + r, return_raw=True,
+                               draws=draws)[0]
             out[name][r] = (list(ent.driver_id), list(ent.constructor_id), pos)
     return out
 

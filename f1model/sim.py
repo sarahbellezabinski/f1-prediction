@@ -55,6 +55,9 @@ PIT_SD = 0.09            # sd of pit timing as a share of race distance
 # 0.03 tuned walk-forward (2025-26) - also stands in for teams protecting track position
 PIT_SD_TOP, PIT_TOP_GRID = 0.03, 6
 PACE_SCALE = 1.0         # diagnostic: scales pace uncertainty
+# season sims only (ParamDraws): a driver's form for the whole season beyond the
+# model's estimate (rookie learning curve, confidence, fitness), % race pace.
+SEASON_FORM_SD = 0.05     # calibrated on 2025-26 teammate season-points gaps (sd(z) 1.02)
 LAP1_CRASH_SHARE = 0.25  # share of a driver's race crash risk that falls on lap 1
 
 
@@ -239,7 +242,8 @@ def race_setup(con, ctx, season, rnd, entries: pd.DataFrame, grid=None, rain_pro
 
 
 # ----------------------------------------------------------------- simulate
-def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False):
+def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False, draws=None):
+    """draws: optional (race ParamDraws, quali ParamDraws) shared across races (season sims)."""
     rng = np.random.default_rng(seed)
     S_, N = n_sims, len(rs.drivers)
     tr = rs.track
@@ -261,7 +265,12 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
         qs = np.nan_to_num(np.asarray(rs.quali_surprise, float))
         mean = mean + QUALI_BETA * qs
         keep = np.sqrt(QUALI_VAR_KEEP)
-    pace = draw_relative(rng, mean, cov * (keep * PACE_SCALE) ** 2, S_, day * keep * PACE_SCALE)
+    if draws is None:
+        pace = draw_relative(rng, mean, cov * (keep * PACE_SCALE) ** 2, S_, day * keep * PACE_SCALE)
+    else:                                             # shared season-level parameter draw
+        pace = draws[0].sample(rows) + (mean - pace_joint(ctx.fr, rows)[0])   # + quali shift
+        pace = pace + day * keep * rng.standard_normal((S_, N))
+        pace = pace - pace.mean(axis=1, keepdims=True)
     car_draw = pace                                   # used for the lap-1 car term
     wet = rng.random(S_) < rs.rain_prob
     wet_eff = np.array([ctx.wet.get(d, 0.0) for d in rs.drivers])
@@ -275,7 +284,11 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
         grid[grid <= 0] = N                                         # pit-lane start
     else:
         qm, qcov = pace_joint(ctx.fq, rows)
-        q = draw_relative(rng, qm, qcov, S_, ctx.fq.hyper.sigma)
+        if draws is None:
+            q = draw_relative(rng, qm, qcov, S_, ctx.fq.hyper.sigma)
+        else:
+            q = draws[1].sample(rows) + ctx.fq.hyper.sigma * rng.standard_normal((S_, N))
+            q = q - q.mean(axis=1, keepdims=True)
         # correlate race pace with the simulated quali the same way as real quali
         q_sur = q - (qm - qm.mean())
         pace = pace + QUALI_BETA * (q_sur - q_sur.mean(axis=1, keepdims=True))
@@ -544,10 +557,12 @@ QUALI_BETA = 0.6
 QUALI_VAR_KEEP = 0.85    # share of race-pace variance left after seeing qualifying
 
 
-def pace_joint(f: P.Fit, rows: pd.DataFrame):
-    """Mean vector and full covariance of each entrant's pace (car + track
-    type + driver), so teammates share car uncertainty and the common level
-    shared by all cars (irrelevant for the order) is handled correctly."""
+def pace_design(f: P.Fit, rows: pd.DataFrame):
+    """Each entrant's pace as a linear map of the fit's parameters (car state
+    + track type + driver) plus extra variance not in the fit: per team (car
+    drift since its last data / carry-over / new team) and per driver (new
+    driver prior / seasons since last data). Returns A (N x n_params),
+    team_var (N), drv_var (N)."""
     h = f.hyper
     meta = f.meta.set_index(["season", "round"])
     car_keys, drv_keys = {}, {}
@@ -558,11 +573,9 @@ def pace_joint(f: P.Fit, rows: pd.DataFrame):
             drv_keys.setdefault(k[1], []).append(k)
     N = len(rows)
     A = np.zeros((N, len(f.mean)))
-    extra = np.zeros((N, N))
-    teams = [P.lineage(t) for t in rows.constructor_id]
-    team_var = {}
+    team_var, drv_var = np.zeros(N), np.zeros(N)
     for i, r in enumerate(rows.itertuples(index=False)):
-        team = teams[i]
+        team = P.lineage(r.constructor_id)
         ttype = meta.track_type.get((r.season, r.round), "unknown")
         ks = [k for k in car_keys.get(team, []) if (k[2], k[3]) <= (r.season, r.round)]
         v = 0.0
@@ -581,22 +594,65 @@ def pace_joint(f: P.Fit, rows: pd.DataFrame):
             A[i, f.index[tk]] = 1
         else:
             v += h.tau_type ** 2
-        team_var[team] = v
+        team_var[i] = v
         ds = [k for k in drv_keys.get(r.driver_id, []) if k[2] <= r.season]
         if ds:
             last = max(ds, key=lambda k: k[2])
             A[i, P.driver_ids(f, r.driver_id, r.season, r.round)[0]] = 1
-            extra[i, i] += h.tau_driver_step ** 2 * (r.season - last[2])
+            drv_var[i] = h.tau_driver_step ** 2 * (r.season - last[2])
         else:
-            extra[i, i] += h.tau_driver ** 2
-    for i in range(N):
-        for j in range(N):
-            if teams[i] == teams[j]:
-                extra[i, j] += team_var[teams[i]]       # shared car drift
+            drv_var[i] = h.tau_driver ** 2
+    return A, team_var, drv_var
+
+
+def pace_joint(f: P.Fit, rows: pd.DataFrame):
+    """Mean vector and full covariance of each entrant's pace (car + track
+    type + driver), so teammates share car uncertainty and the common level
+    shared by all cars (irrelevant for the order) is handled correctly."""
+    A, team_var, drv_var = pace_design(f, rows)
+    teams = np.array([P.lineage(t) for t in rows.constructor_id])
+    extra = np.diag(drv_var) + (teams[:, None] == teams[None, :]) * team_var[:, None]
     nz = np.flatnonzero(A.any(axis=0))
     mean = A[:, nz] @ f.mean[nz]
     cov = A[:, nz] @ f.cov[np.ix_(nz, nz)] @ A[:, nz].T + extra
     return mean, cov
+
+
+class ParamDraws:
+    """Pace-model uncertainty drawn ONCE per simulation and shared by every
+    race it is used for (a season, or the real and swapped line-ups of a
+    driver swap). Simulating each race with its own independent draw treats
+    "how good is this car / driver really" as new luck every weekend, which
+    makes season totals far too narrow; only race-day form is new each race.
+    Parameter draws are keyed by fit parameter; the extra variance by team and
+    by driver."""
+
+    def __init__(self, f: P.Fit, rows_all: pd.DataFrame, n: int, seed: int = 0):
+        self.f, self.n = f, n
+        rng = np.random.default_rng(seed)
+        A, _, _ = pace_design(f, rows_all)
+        self.nz = np.flatnonzero(A.any(axis=0))
+        self.col = {p: j for j, p in enumerate(self.nz)}
+        C = f.cov[np.ix_(self.nz, self.nz)]
+        L = np.linalg.cholesky(C + 1e-9 * np.eye(len(self.nz)))
+        self.theta = f.mean[self.nz] + rng.standard_normal((n, len(self.nz))) @ L.T
+        keys = sorted(set(P.lineage(t) for t in rows_all.constructor_id)) + \
+            sorted(set("drv:" + d for d in rows_all.driver_id)) + \
+            sorted(set("form:" + d for d in rows_all.driver_id))
+        z = rng.standard_normal((n, len(keys)))
+        self.z = {k: z[:, j] for j, k in enumerate(keys)}
+
+    def sample(self, rows: pd.DataFrame):
+        """(n x N) pace draws for this race's entrants (not demeaned)."""
+        A, team_var, drv_var = pace_design(self.f, rows)
+        nz = np.flatnonzero(A.any(axis=0))
+        cols = [self.col[p] for p in nz]
+        x = self.theta[:, cols] @ A[:, nz].T
+        for i, r in enumerate(rows.itertuples(index=False)):
+            x[:, i] += np.sqrt(team_var[i]) * self.z[P.lineage(r.constructor_id)] \
+                + np.sqrt(drv_var[i]) * self.z["drv:" + r.driver_id] \
+                + SEASON_FORM_SD * self.z["form:" + r.driver_id]
+        return x
 
 
 def draw_relative(rng, mean, cov, n, extra_sd):
