@@ -387,7 +387,9 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
     dfn = np.array([ctx.defence.get(d, 0.0) for d in rs.drivers])
     passes = np.zeros(S_)
     opps = np.zeros(S_)
-    lap_hazard = (mech + crash * (1 - LAP1_CRASH_SHARE)) / nlaps
+    # per-lap hazard over laps 2..nlaps so that P(retire after lap 1) = the per-race rate
+    p_rest = np.clip(mech + crash * (1 - LAP1_CRASH_SHARE), 0, 0.95)
+    lap_hazard = 1 - (1 - p_rest) ** (1 / max(nlaps - 1, 1))
     sidx = np.arange(S_)[:, None]
     trace = {}
 
