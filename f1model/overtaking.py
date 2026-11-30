@@ -29,7 +29,7 @@ STANDARD = dict(gap=0.6, pace_delta=0.2, tyre_delta=0.0, season=2025, session="R
 def load_laps(con, min_season: int = 2022):
     return pd.read_sql_query("""
         SELECT l.season, l.round, l.session, r.circuit_id, l.driver_code, l.driver_id, l.lap,
-               l.position, l.lap_end_time, l.lap_time, l.tyre_life,
+               l.position, l.lap_end_time, l.lap_time, l.tyre_life, l.s1, l.s2,
                l.pit_in_time IS NOT NULL AS pit_in, l.pit_out_time IS NOT NULL AS pit_out,
                l.track_status
         FROM ti_laps l JOIN races r USING (season, round)
@@ -93,17 +93,67 @@ def opportunities(laps):
     return pd.DataFrame(out)
 
 
+def sector_opportunities(laps):
+    """Battles checked at all three timing lines per lap (sector 1, sector 2,
+    finish line) instead of only the finish line: ~3x the opportunities.
+    Crossing time of sector line k on lap L: previous lap end + s1 (+ s2);
+    finish line = lap end time. At checkpoint c a car directly behind another
+    (same lap count, consecutive crossing times) within MAX_GAP is an
+    opportunity; it is a pass if it crosses checkpoint c+1 first. Same
+    exclusions as opportunities(): SC/VSC/red, pit in/out on either lap
+    involved, lap 1 (checkpoints before the end of lap 1), retirements."""
+    laps = laps.copy()
+    laps["green"] = laps.track_status.fillna("1").map(lambda s: not (set(s) & BAD_STATUS))
+    laps["pit"] = laps.pit_in.astype(bool) | laps.pit_out.astype(bool)
+    out = []
+    for (season, rnd, sess), g in laps.groupby(["season", "round", "session"]):
+        g = g.dropna(subset=["driver_code"]).drop_duplicates(["driver_code", "lap"])
+        g = g.sort_values(["driver_code", "lap"])
+        pace = race_pace(g)
+        start = g.groupby("driver_code").lap_end_time.shift(1)
+        cps = []
+        for k, t in ((1, start + g.s1), (2, start + g.s1 + g.s2), (3, g.lap_end_time)):
+            cps.append(pd.DataFrame({"driver_code": g.driver_code, "driver_id": g.driver_id,
+                                     "lap": g.lap, "c": 3 * (g.lap - 1) + k, "sector": k,
+                                     "t": t, "ok": g.green & ~g.pit & g.position.notna(),
+                                     "tyre": g.tyre_life}))
+        cp = pd.concat(cps).dropna(subset=["t"])
+        cp = cp[cp.c >= 3].sort_values(["c", "t"])
+        # car directly ahead at the same checkpoint
+        ahead = cp.groupby("c").shift(1)
+        cp["d_code"], cp["d_id"], cp["d_t"] = ahead.driver_code, ahead.driver_id, ahead.t
+        cp["d_ok"], cp["d_tyre"] = ahead.ok, ahead.tyre
+        cp["gap"] = cp.t - cp.d_t
+        opp = cp[(cp.gap > 0) & (cp.gap <= MAX_GAP) & cp.ok & cp.d_ok.fillna(False).astype(bool)]
+        # crossing times / status at the next checkpoint
+        nxt = cp.set_index(["driver_code", "c"])[["t", "ok"]]
+        ka = pd.MultiIndex.from_arrays([opp.driver_code, opp.c + 1])
+        kd = pd.MultiIndex.from_arrays([opp.d_code, opp.c + 1])
+        ta, oka = nxt.t.reindex(ka).values, nxt.ok.reindex(ka).values
+        td, okd = nxt.t.reindex(kd).values, nxt.ok.reindex(kd).values
+        keep = ~np.isnan(ta) & ~np.isnan(td) & (oka == True) & (okd == True)  # noqa: E712
+        opp = opp[keep]
+        pa = opp.driver_code.map(pace)
+        pdd = opp.d_code.map(pace)
+        out.append(pd.DataFrame({
+            "season": season, "round": rnd, "session": sess,
+            "circuit_id": g.circuit_id.iloc[0], "sector": opp.sector.values, "lap": opp.lap.values,
+            "attacker": opp.driver_code.values, "defender": opp.d_code.values,
+            "attacker_id": opp.driver_id.values, "defender_id": opp.d_id.values,
+            "gap": opp.gap.values, "pace_delta": ((pdd - pa) / pdd * 100).values,
+            "tyre_delta": (opp.d_tyre - opp.tyre).values,
+            "passed": (ta[keep] < td[keep]).astype(int)}))
+    return pd.concat(out, ignore_index=True)
+
+
 def design(df, circuits, seasons):
-    X = pd.DataFrame(index=df.index)
-    for c in circuits:
-        X[f"c_{c}"] = (df.circuit_id == c).astype(float)
-    for s in seasons[1:]:
-        X[f"s_{s}"] = (df.season == s).astype(float)
-    X["sprint"] = (df.session == "S").astype(float)
-    X["gap"] = df.gap
-    X["pace_delta"] = df.pace_delta.clip(-3, 3)
-    X["tyre_delta"] = df.tyre_delta.clip(-30, 30) / 10
-    return X
+    cols = {f"c_{c}": (df.circuit_id == c).astype(float) for c in circuits}
+    cols.update({f"s_{s}": (df.season == s).astype(float) for s in seasons[1:]})
+    cols["sprint"] = (df.session == "S").astype(float)
+    cols["gap"] = df.gap
+    cols["pace_delta"] = df.pace_delta.clip(-3, 3)
+    cols["tyre_delta"] = df.tyre_delta.clip(-30, 30) / 10
+    return pd.DataFrame(cols, index=df.index)
 
 
 def fit(opp):

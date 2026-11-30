@@ -134,7 +134,12 @@ def battle_skills(con, until=None, tau_driver=TAU_DRIVER_BATTLE, opp=None, holdo
     from sklearn.linear_model import LogisticRegression
     if opp is None:
         laps = _upto(O.load_laps(con, min_season=2018), until)
-        opp = O.opportunities(laps).dropna(subset=["attacker_id", "defender_id"])
+        # battles checked at all three timing lines per lap (3x the data of
+        # finish-line-only; split-half reliability see CLAUDE.md Step 4)
+        opp = O.sector_opportunities(laps).dropna(subset=["attacker_id", "defender_id"])
+    if "sector" in opp:
+        # track effect per track segment (straights vs twisty sectors differ)
+        opp = opp.assign(circuit_id=opp.circuit_id + "#" + opp.sector.astype(str))
     opp["pace_delta"] = opp.pace_delta.fillna(0)
     opp["tyre_delta"] = opp.tyre_delta.fillna(0)
     # car terms (team x season) for both cars: straight-line speed, energy
