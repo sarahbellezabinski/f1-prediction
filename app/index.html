@@ -1,0 +1,471 @@
+<title>Paddock Predictor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday hobby, editorial and a little cheeky (Sarah's own model)
+   IDEA the pit wall at a night race: timing tower, timing-label tabs, podium
+   PICTURE race tab = podium of the three likeliest winners beside the full timing tower
+   COLOUR warm charcoal ground, ivory ink, cherry red leads, ballet pink supports, silver lines
+   TYPE Fraunces headlines + DM Sans body + JetBrains Mono timing labels
+   LAYOUT laptop: title row, podium left / tower right; phone: title, podium, tower */
+:root{color-scheme:dark;--bg:#151112;--panel:#1E191A;--panel2:#271F21;--ink:#FAF7F2;--soft:#CFC7C3;--dim:#9C9294;--line:#3A3133;--red:#A52D39;--redhi:#E25B6B;--pink:#F1DCE0;--silver:#C9C3C5}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(24px,3vw,32px)}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);z-index:5}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:12px}
+.brand{font-family:Fraunces,serif;font-size:21px;font-weight:600;margin-right:auto;display:flex;align-items:center;gap:10px}
+.brand svg{width:34px;height:18px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{font:600 13px "JetBrains Mono",monospace;color:var(--soft);text-decoration:none;padding:7px 11px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+nav a:hover{color:var(--ink);border-color:var(--dim)}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav a b{color:var(--redhi);margin-right:6px}
+nav a[aria-current=page] b{color:var(--red)}
+.motion{font:500 13px "DM Sans";color:var(--soft);background:none;border:1px solid var(--line);border-radius:4px;padding:7px 10px;cursor:pointer;min-height:36px}
+.motion:hover{color:var(--ink)}
+main{padding-block:28px 56px}
+section[hidden]{display:none}
+.lede{color:var(--soft);max-width:68ch;margin:10px 0 0}
+.track{position:relative;height:14px;margin:14px 0 22px;max-width:520px}
+.track::before{content:"";position:absolute;left:0;right:0;top:7px;border-top:1px solid var(--line)}
+.track svg{position:absolute;left:0;top:0;width:30px;height:14px}
+.go .track svg{animation:drive 1.6s cubic-bezier(.5,0,.2,1) .2s both}
+@keyframes drive{from{left:0}to{left:calc(100% - 30px)}}
+.grid2{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px}
+.label{font:600 12.5px "JetBrains Mono",monospace;color:var(--dim)}
+.podium{position:relative;height:330px}
+.podium svg{position:absolute;inset:0;width:100%;height:100%}
+.go .step{animation:rise .7s cubic-bezier(.3,0,.2,1) both;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes rise{from{transform:translateY(24px);opacity:0}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:12px;margin-top:14px}
+.fact b{display:block;font:600 17px "JetBrains Mono",monospace;line-height:1.3}
+.fact span{color:var(--dim);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{font:600 13px "JetBrains Mono",monospace;background:var(--panel);color:var(--soft);border:0;padding:8px 12px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--red);color:var(--ink)}
+.tower{margin-top:12px}
+.row{display:grid;grid-template-columns:28px 48px minmax(0,1fr) minmax(70px,1.4fr) 56px;gap:10px;align-items:center;padding:7px 8px;border-radius:4px;cursor:pointer;border:1px solid transparent;width:100%;background:none;color:inherit;font:inherit;text-align:left}
+.row:nth-child(odd){background:var(--panel2)}
+.row:hover,.row:focus-visible{border-color:var(--dim);outline:none}
+.row[aria-pressed=true]{border-color:var(--pink)}
+.row .p{font:600 13px "JetBrains Mono";color:var(--dim)}
+.row .c{font:600 14px "JetBrains Mono"}
+.row .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .n small{color:var(--dim);margin-left:6px;font-size:13px}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--redhi);border-radius:4px;transform-origin:left}
+.go .meter i{animation:grow .9s ease-out both}
+@keyframes grow{from{transform:scaleX(0)}}
+.row .v{font:600 13px "JetBrains Mono";text-align:right;white-space:nowrap}
+.dist{display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:12px}
+.dist div{flex:1;background:var(--pink);border-radius:2px 2px 0 0;min-height:1px}
+.dist div.top{background:var(--redhi)}
+.axis{display:flex;gap:3px;font:400 11px "JetBrains Mono";color:var(--dim);margin-top:4px}
+.axis span{flex:1;text-align:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:18px}
+.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:10px;padding:16px;position:relative;cursor:pointer}
+.card[aria-pressed=true]{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink) inset}
+.card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}
+.card .ov{font:600 44px/1 Fraunces,serif;color:var(--pink)}
+.card .ov small{display:block;font:600 11px "JetBrains Mono";color:var(--dim);text-align:right;margin-top:4px}
+.card h3{font-size:22px}
+.card .team{color:var(--dim);font-size:13.5px}
+.sk{display:grid;grid-template-columns:76px minmax(0,1fr) 26px 12px;gap:8px;align-items:center;font-size:13.5px;padding:2px 0}
+.sk .meter{height:6px}
+.sk .meter i{background:var(--silver)}
+.sk b{font:600 13px "JetBrains Mono";text-align:right}
+.dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--soft)}
+.dot.High{background:var(--soft)}
+.dot.Medium{background:linear-gradient(90deg,var(--soft) 50%,transparent 50%)}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:16px}
+select{font:16px "DM Sans";background:var(--panel);color:var(--ink);border:1px solid var(--dim);border-radius:4px;padding:8px 10px;min-height:42px}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) 80px minmax(0,1fr);gap:8px;align-items:center;margin-top:6px;font-size:14px}
+.cmp .l{display:flex;justify-content:flex-end}
+.cmp .meter{width:100%;height:10px}
+.cmp .l .meter i{background:var(--pink);margin-left:auto}
+.cmp .r .meter i{background:var(--redhi)}
+.cmp .mid{text-align:center;color:var(--dim);font:600 12px "JetBrains Mono"}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:13px;margin-top:10px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.swapgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-top:18px}
+@media(min-width:760px){.swapgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.swapstage{height:70px;position:relative;margin-top:10px}
+.swapstage svg{position:absolute;inset:0;width:100%;height:100%}
+.dumb{display:grid;grid-template-columns:92px minmax(0,1fr) 112px;gap:10px;align-items:center;margin-top:12px;font-size:14px}
+.dumb .t{position:relative;height:16px}
+.dumb .t::before{content:"";position:absolute;left:0;right:0;top:7px;border-top:1px solid var(--line)}
+.dumb .seg2{position:absolute;top:6px;height:3px;background:var(--dim)}
+.dumb .a,.dumb .b{position:absolute;top:2px;width:12px;height:12px;border-radius:50%;margin-left:-6px}
+.dumb .a{background:var(--silver)}
+.dumb .b{background:var(--redhi)}
+.dumb .v{font:600 13px "JetBrains Mono";text-align:right;white-space:nowrap}
+.pitboard{display:inline-block;font:600 13px "JetBrains Mono";background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:3px;border-left:6px solid var(--red)}
+.go .pitboard{animation:board .5s ease-out both}
+@keyframes board{from{transform:translateY(8px);opacity:0}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font:600 12.5px "JetBrains Mono";color:var(--dim)}
+td.win{color:var(--pink);font-weight:700}
+.calib{position:relative;height:300px;margin-top:10px}
+.calib svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px "JetBrains Mono";fill:var(--dim);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.ribbon{display:grid;grid-template-columns:repeat(auto-fill,minmax(18px,1fr));gap:3px;margin-top:12px}
+.ribbon span{aspect-ratio:1;border-radius:2px;background:var(--line)}
+.ribbon span.w{background:var(--redhi)}
+.ribbon span.c{background:var(--pink)}
+.note{color:var(--dim);font-size:13.5px;margin-top:10px}
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px;padding-block:18px 28px}
+.flag{display:inline-block;width:16px;height:12px;vertical-align:-1px;margin-right:6px;background:conic-gradient(var(--ink) 25%,var(--bg) 0 50%,var(--ink) 0 75%,var(--bg) 0) 0 0/8px 6px;border:1px solid var(--dim)}
+@media(max-width:600px){.row{grid-template-columns:24px 42px minmax(0,1fr) 56px}.row .m{display:none}.sk{grid-template-columns:70px minmax(0,1fr) 24px 12px}.dumb{grid-template-columns:76px minmax(0,1fr) 96px}th,td{padding:6px 4px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.still *{animation:none!important;transition:none!important}
+</style>
+
+<header><div class="wrap bar">
+  <div class="brand"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 12h6l3-5h9l4 5h8v3H2z" fill="#A52D39"/><circle cx="9" cy="15" r="2.6" fill="#FAF7F2"/><circle cx="25" cy="15" r="2.6" fill="#FAF7F2"/></svg>Paddock Predictor</div>
+  <nav aria-label="Sections">
+    <a href="#race" data-tab="race"><b>01</b>RACE</a>
+    <a href="#cards" data-tab="cards"><b>02</b>CARDS</a>
+    <a href="#swap" data-tab="swap"><b>03</b>SWAP</a>
+    <a href="#record" data-tab="record"><b>04</b>RECORD</a>
+  </nav>
+  <button class="motion" id="motion" type="button" aria-pressed="false">Motion on</button>
+</div></header>
+
+<main class="wrap" id="main">
+<section id="t-race">
+  <p class="label mono" id="race-kicker">Loading the next race…</p>
+  <h1 id="race-title">Next Grand Prix</h1>
+  <div class="track" aria-hidden="true"><svg viewBox="0 0 30 14"><path d="M1 9h6l3-5h10l4 5h5v3H1z" fill="#A52D39"/><circle cx="8" cy="12" r="2" fill="#FAF7F2"/><circle cx="22" cy="12" r="2" fill="#FAF7F2"/></svg></div>
+  <div class="grid2">
+    <div style="display:grid;gap:24px;align-content:start">
+    <div class="panel">
+      <div class="label">Most likely winners</div>
+      <div class="podium" id="podium"></div>
+      <div class="facts" id="race-facts"></div>
+    </div>
+    <div class="panel">
+      <h2 id="dist-title">Where they finish</h2>
+      <p class="lede" id="dist-text"></p>
+      <div class="dist" id="dist" aria-label="Finishing position distribution"></div>
+      <div class="axis mono" id="dist-axis"></div>
+    </div>
+    </div>
+    <div class="panel">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="label">Timing tower: chance of</div>
+        <div class="seg" role="group" aria-label="Metric">
+          <button type="button" data-m="win" aria-pressed="true">WIN</button>
+          <button type="button" data-m="podium" aria-pressed="false">PODIUM</button>
+          <button type="button" data-m="points" aria-pressed="false">POINTS</button>
+        </div>
+      </div>
+      <div class="tower" id="tower"></div>
+    </div>
+  </div>
+</section>
+
+<section id="t-cards" hidden>
+  <h1>Driver cards</h1>
+  <p class="lede">Every skill is measured against the teammate in the same car, then ranked against the grid: 99 is the best, 50 the lowest. The dot shows how sure the model is.</p>
+  <div class="panel" style="margin-top:20px">
+    <div class="controls" style="margin-top:0">
+      <span class="label">Compare</span>
+      <select id="cmp-a" aria-label="First driver"></select>
+      <span class="label">with</span>
+      <select id="cmp-b" aria-label="Second driver"></select>
+    </div>
+    <div id="cmp"></div>
+    <div class="legend"><span><i class="dot High"></i>high confidence</span><span><i class="dot Medium"></i>medium</span><span><i class="dot"></i>low</span><span id="weights"></span></div>
+  </div>
+  <div class="controls">
+    <span class="label">Sort by</span>
+    <select id="sort" aria-label="Sort cards"></select>
+  </div>
+  <div class="cards" id="card-grid"></div>
+</section>
+
+<section id="t-swap" hidden>
+  <h1>What if they swapped seats?</h1>
+  <p class="lede">Pick two drivers and they trade cars for the next race. Same cars, same luck, same weather: the only thing that changes is who is driving.</p>
+  <div class="panel" style="margin-top:20px">
+    <div class="controls" style="margin-top:0">
+      <select id="sw-a" aria-label="Driver A"></select>
+      <span class="label">swaps seats with</span>
+      <select id="sw-b" aria-label="Driver B"></select>
+      <span id="sw-board"></span>
+    </div>
+    <div class="swapstage" id="sw-stage" aria-hidden="true"></div>
+    <div class="swapgrid" id="sw-out"></div>
+    <div class="legend"><span><i class="dot" style="background:var(--silver);border:0"></i>in their real car</span><span><i class="dot" style="background:var(--redhi);border:0"></i>in the swapped car</span></div>
+  </div>
+  <div class="panel" style="margin-top:24px">
+    <h2>Whole-season swaps</h2>
+    <p class="lede" id="season-lede">Every race of the season replayed with the seats swapped. Range = the middle 80% of simulated seasons.</p>
+    <div class="scroll"><table id="season-table"></table></div>
+  </div>
+</section>
+
+<section id="t-record" hidden>
+  <h1 id="rec-title">How good is it, honestly?</h1>
+  <p class="lede" id="rec-lede"></p>
+  <div class="grid2" style="margin-top:20px">
+    <div class="panel">
+      <div class="label">Scores (lower is better)</div>
+      <div class="scroll"><table id="rec-table"></table></div>
+      <p class="note">Every race was predicted using only races before it. Baseline = "everyone finishes roughly where they start", using how often each grid slot really finishes where.</p>
+    </div>
+    <div class="panel">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="label">When it says X%, it happens…</div>
+        <div class="seg" role="group" aria-label="Event">
+          <button type="button" data-c="win" aria-pressed="true">WIN</button>
+          <button type="button" data-c="pod" aria-pressed="false">PODIUM</button>
+          <button type="button" data-c="pts" aria-pressed="false">POINTS</button>
+        </div>
+      </div>
+      <div class="calib" id="calib"></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:24px">
+    <h2 id="rib-title">Did the favourite win?</h2>
+    <div class="ribbon" id="ribbon"></div>
+    <div class="legend"><span><i class="dot" style="background:var(--redhi);border:0"></i>favourite won</span><span><i class="dot" style="background:var(--pink);border:0"></i>winner had 20%+</span><span><i class="dot" style="background:var(--line);border:0"></i>upset</span></div>
+    <p class="note" id="rib-note"></p>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><span class="flag"></span>A personal model, not affiliated with Formula 1 or any team. Probabilities from 10,000 lap-by-lap simulations per race; driver swaps from 2,000 per pairing.</div></footer>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = (x, d = 0) => (100 * x).toFixed(x > 0 && x < 0.01 && d === 0 ? 1 : d) + "%";
+const SK = {quali_pace:"Quali", race_pace:"Race pace", tyre_mgmt:"Tyres", attack:"Attack", defence:"Defence", wet:"Wet", racecraft:"Race craft"};
+const $ = id => document.getElementById(id);
+let F, C, S, SE, R, metric = "win", sel = null, calEv = "win";
+
+// motion: system setting + site toggle (remembered if storage allowed)
+let still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+try { const v = localStorage.getItem("still"); if (v !== null) still = v === "1"; } catch (e) {}
+const applyMotion = () => { document.body.classList.toggle("still", still); $("motion").textContent = still ? "Motion off" : "Motion on"; $("motion").setAttribute("aria-pressed", String(!still)); };
+$("motion").onclick = () => { still = !still; try { localStorage.setItem("still", still ? "1" : "0"); } catch (e) {} applyMotion(); };
+applyMotion();
+const replay = el => { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); };
+
+// tabs
+const tabs = ["race","cards","swap","record"];
+const show = () => {
+  const t = tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : "race";
+  tabs.forEach(x => { $("t-" + x).hidden = x !== t; });
+  document.querySelectorAll("nav a").forEach(a => { if (a.dataset.tab === t) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  replay($("t-" + t));
+  scrollTo(0, 0);
+  if (t === "record" && R) drawCalib();
+  if (t === "race" && F) drawPodium();
+};
+addEventListener("hashchange", show);
+
+// ---------- race
+function drawPodium() {
+  const box = $("podium"), W = box.clientWidth, H = box.clientHeight;
+  if (!W) return;
+  const top = F.drivers.slice(0, 3), order = [1, 0, 2], hs = [0.42, 0.3, 0.22];
+  const cw = Math.min(W / 3, 190), x0 = (W - 3 * cw) / 2;
+  let s = "";
+  order.forEach((k, j) => {
+    const d = top[k], h = H * hs[k], x = x0 + j * cw, y = H - h;
+    const fill = k === 0 ? "var(--red)" : k === 1 ? "#5A4C4F" : "#463B3D";
+    s += `<g class="step" style="animation-delay:${0.15 * j}s"><rect x="${x + 4}" y="${y}" width="${cw - 8}" height="${h}" rx="3" fill="${fill}"/>
+      <rect x="${x + 4}" y="${y}" width="${cw - 8}" height="4" fill="var(--pink)" opacity="${k === 0 ? 1 : .45}"/>
+      <text x="${x + cw / 2}" y="${y + h / 2 + 14}" text-anchor="middle" style="font:600 ${Math.min(42, cw / 3)}px JetBrains Mono;fill:var(--ink);stroke:none;opacity:.9">${k + 1}</text>
+      <text x="${x + cw / 2}" y="${y - 58}" text-anchor="middle" style="font:600 ${Math.min(30, cw / 4)}px Fraunces;fill:var(--ink);stroke:none">${esc(d.code)}</text>
+      <text x="${x + cw / 2}" y="${y - 36}" text-anchor="middle" style="font:600 15px JetBrains Mono;fill:${k === 0 ? "var(--pink)" : "var(--soft)"};stroke:none">${pct(d.win)} win</text>
+      <text x="${x + cw / 2}" y="${y - 16}" text-anchor="middle" style="font:13px DM Sans;fill:var(--dim);stroke:none">${esc(d.team)}</text></g>`;
+  });
+  // laurel-ish sparkle above P1
+  const cx = x0 + 1.5 * cw, cy = H - H * hs[0] - 92;
+  s += `<g opacity=".9">${[...Array(7)].map((_, i) => { const a = -Math.PI / 2 + (i - 3) * 0.32; return `<line x1="${cx + Math.cos(a) * 10}" y1="${cy + Math.sin(a) * 10}" x2="${cx + Math.cos(a) * 18}" y2="${cy + Math.sin(a) * 18}" stroke="var(--pink)" stroke-width="2" stroke-linecap="round"/>`; }).join("")}</g>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Podium of the three likeliest winners">${s}</svg>`;
+}
+function drawTower() {
+  const list = [...F.drivers].sort((a, b) => b[metric] - a[metric]);
+  const mx = Math.max(...list.map(d => d[metric])) || 1;
+  $("tower").innerHTML = list.map((d, i) => `<button class="row" type="button" data-id="${esc(d.id)}" aria-pressed="${d.id === sel}">
+    <span class="p">${i + 1}</span><span class="c">${esc(d.code)}</span>
+    <span class="n">${esc(d.name)}<small>${esc(d.team)}</small></span>
+    <span class="meter m"><i style="width:${(100 * d[metric] / mx).toFixed(1)}%;animation-delay:${i * 25}ms"></i></span>
+    <span class="v">${pct(d[metric], d[metric] < 0.1 ? 1 : 0)}</span></button>`).join("");
+  $("tower").querySelectorAll(".row").forEach(b => b.onclick = () => { sel = b.dataset.id; drawTower(); drawDist(); });
+}
+function drawDist() {
+  const d = F.drivers.find(x => x.id === sel) || F.drivers[0];
+  const mx = Math.max(...d.dist), best = d.dist.indexOf(mx);
+  $("dist-title").textContent = `Where ${d.name} finishes`;
+  const top10 = d.dist.slice(0, 10).reduce((a, b) => a + b, 0);
+  $("dist-text").textContent = `Most likely P${best + 1} (${pct(mx)}). Points in ${pct(top10)} of simulations, ${d.exp_points.toFixed(1)} points on average. The long tail on the right is retirements.`;
+  $("dist").innerHTML = d.dist.map((v, i) => `<div class="${i === best ? "top" : ""}" style="height:${(100 * v / mx).toFixed(1)}%" title="P${i + 1}: ${pct(v, 1)}"></div>`).join("");
+  $("dist-axis").innerHTML = d.dist.map((_, i) => `<span>${(i % 2 === 0 || d.dist.length < 16) ? i + 1 : ""}</span>`).join("");
+}
+function renderRace() {
+  const date = new Date(F.date + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
+  $("race-kicker").textContent = `ROUND ${F.round} / ${F.season}`;
+  $("race-title").textContent = F.race;
+  const fav = F.drivers[0];
+  $("race-facts").innerHTML = [
+    [date, "race day"], [F.stage === "pre" ? "Pre-quali" : "Post-quali", "forecast"],
+    [pct(F.rain), "chance of rain"], [`${pct(fav.win)}`, `${fav.name} wins`]
+  ].map(([b, s]) => `<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+  sel = fav.id; drawPodium(); drawTower(); drawDist();
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+    metric = b.dataset.m; document.querySelectorAll("[data-m]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); drawTower();
+  });
+  new ResizeObserver(drawPodium).observe($("podium"));
+}
+
+// ---------- cards
+function cardHTML(d) {
+  return `<article class="card" data-id="${esc(d.id)}" aria-pressed="false" tabindex="0">
+    <div class="top"><div><h3>${esc(d.name)}</h3><div class="team">${esc(d.first)} · ${esc(d.team)}</div></div>
+    <div class="ov">${d.overall}<small>${esc(d.code)}</small></div></div>
+    ${Object.entries(SK).map(([k, lab]) => { const s = d.skills[k]; return `<div class="sk"><span>${lab}</span><span class="meter"><i style="width:${((s.r - 45) / 54 * 100).toFixed(0)}%"></i></span><b>${s.r}</b><i class="dot ${esc(s.conf)}" title="${esc(s.conf)} confidence, range ${s.lo}-${s.hi}"></i></div>`; }).join("")}
+  </article>`;
+}
+function renderCards() {
+  const key = $("sort").value;
+  const list = [...C.drivers].sort((a, b) => key === "overall" ? b.overall - a.overall : b.skills[key].r - a.skills[key].r);
+  $("card-grid").innerHTML = list.map(cardHTML).join("");
+  $("card-grid").querySelectorAll(".card").forEach(c => {
+    const pick = () => { $("cmp-b").value = $("cmp-a").value; $("cmp-a").value = c.dataset.id; drawCmp(); };
+    c.onclick = pick; c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  });
+  drawCmp();
+}
+function drawCmp() {
+  const a = C.drivers.find(x => x.id === $("cmp-a").value), b = C.drivers.find(x => x.id === $("cmp-b").value);
+  document.querySelectorAll(".card").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.id === a.id || c.dataset.id === b.id)));
+  const rows = [["OVERALL", a.overall, b.overall], ...Object.entries(SK).map(([k, l]) => [l.toUpperCase(), a.skills[k].r, b.skills[k].r])];
+  $("cmp").innerHTML = `<div class="cmp" style="margin-top:14px"><b style="text-align:right;font-family:Fraunces;font-size:20px">${esc(a.name)}</b><span></span><b style="font-family:Fraunces;font-size:20px">${esc(b.name)}</b></div>` +
+    rows.map(([l, x, y]) => `<div class="cmp"><div class="l"><span class="mono" style="margin-right:8px">${x}</span><span class="meter" style="max-width:70%"><i style="width:${((x - 45) / 54 * 100).toFixed(0)}%"></i></span></div><div class="mid">${esc(l)}</div><div class="r" style="display:flex;align-items:center"><span class="meter" style="max-width:70%"><i style="width:${((y - 45) / 54 * 100).toFixed(0)}%"></i></span><span class="mono" style="margin-left:8px">${y}</span></div></div>`).join("");
+}
+function setupCards() {
+  const opts = C.drivers.map(d => `<option value="${esc(d.id)}">${esc(d.first)} ${esc(d.name)}</option>`).join("");
+  $("cmp-a").innerHTML = opts; $("cmp-b").innerHTML = opts;
+  $("cmp-a").value = C.drivers[0].id; $("cmp-b").value = C.drivers[1].id;
+  $("sort").innerHTML = `<option value="overall">Overall</option>` + Object.entries(SK).map(([k, l]) => `<option value="${k}">${l}</option>`).join("");
+  $("sort").onchange = renderCards; $("cmp-a").onchange = drawCmp; $("cmp-b").onchange = drawCmp;
+  const w = Object.entries(C.weights).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
+  $("weights").textContent = "Overall = " + w.map(([k, v]) => `${SK[k].toLowerCase()} ${Math.round(100 * v)}%`).join(", ") + " (weights from what actually predicted results)";
+  renderCards();
+}
+
+// ---------- swap
+const nm = id => { const d = F.drivers.find(x => x.id === id); return d ? d.name : id; };
+function dumb(label, a, b, fmt, max) {
+  const xa = 100 * a / max, xb = 100 * b / max, lo = Math.min(xa, xb), hi = Math.max(xa, xb);
+  return `<div class="dumb"><span>${label}</span><span class="t"><span class="seg2" style="left:${lo}%;width:${hi - lo}%"></span><span class="a" style="left:${xa}%"></span><span class="b" style="left:${xb}%"></span></span><span class="v">${fmt(a)} → <b style="color:var(--redhi)">${fmt(b)}</b></span></div>`;
+}
+function drawSwap() {
+  const a = $("sw-a").value, b = $("sw-b").value;
+  const rec = S.swaps[`${a}|${b}`] || S.swaps[`${b}|${a}`];
+  const stage = $("sw-stage");
+  if (!rec) {
+    $("sw-out").innerHTML = `<p class="lede">${a === b ? "Pick two different drivers." : `${esc(nm(a))} and ${esc(nm(b))} are teammates, so they already share a car. Nothing to swap!`}</p>`;
+    $("sw-board").innerHTML = ""; stage.innerHTML = ""; return;
+  }
+  const car = (x, col, cls) => `<g class="${cls}"><path d="M0 22h14l6-10h22l8 10h12v7H0z" fill="${col}"/><circle cx="16" cy="29" r="5" fill="var(--ink)"/><circle cx="48" cy="29" r="5" fill="var(--ink)"/></g>`;
+  stage.innerHTML = `<svg viewBox="0 0 400 70" preserveAspectRatio="xMidYMid meet"><line x1="10" y1="62" x2="390" y2="62" stroke="var(--line)"/>
+    <g transform="translate(40,20)"><text x="32" y="-6" text-anchor="middle" style="font:600 12px JetBrains Mono;fill:var(--soft);stroke:none">${esc(S.teams[b])}</text>${car(0, "var(--red)")}</g>
+    <g transform="translate(296,20)"><text x="32" y="-6" text-anchor="middle" style="font:600 12px JetBrains Mono;fill:var(--soft);stroke:none">${esc(S.teams[a])}</text>${car(0, "#6B5B5E")}</g>
+    <text x="200" y="40" text-anchor="middle" style="font:600 18px JetBrains Mono;fill:var(--pink);stroke:none">⇄</text></svg>`;
+  const block = id => {
+    const r0 = S.real[id], r1 = rec[id], other = id === a ? b : a;
+    return `<div><h3>${esc(nm(id))} in the ${esc(S.teams[other])}</h3>
+      ${dumb("Win", r0.win, r1.win, x => pct(x, x < 0.1 ? 1 : 0), Math.max(r0.win, r1.win, 0.05) * 1.1)}
+      ${dumb("Podium", r0.podium, r1.podium, x => pct(x), 1)}
+      ${dumb("Points", r0.points, r1.points, x => pct(x), 1)}
+      ${dumb("Exp. points", r0.exp_points, r1.exp_points, x => x.toFixed(1), 26)}
+      ${dumb("Avg finish", 23 - r0.avg_pos, 23 - r1.avg_pos, x => "P" + (23 - x).toFixed(1), 22)}</div>`;
+  };
+  $("sw-out").innerHTML = block(a) + block(b);
+  $("sw-board").innerHTML = `<span class="pitboard">BOX BOX · SEATS SWAPPED</span>`;
+  replay($("t-swap"));
+}
+function setupSwap() {
+  const ids = Object.keys(S.real).sort((x, y) => S.real[y].exp_points - S.real[x].exp_points);
+  const opts = ids.map(id => `<option value="${esc(id)}">${esc(nm(id))} (${esc(S.teams[id])})</option>`).join("");
+  $("sw-a").innerHTML = opts; $("sw-b").innerHTML = opts;
+  $("sw-a").value = ids.includes("max_verstappen") ? "max_verstappen" : ids[0];
+  $("sw-b").value = ids.includes("russell") ? "russell" : ids[1];
+  $("sw-a").onchange = drawSwap; $("sw-b").onchange = drawSwap;
+  drawSwap();
+  if (SE) {
+    $("season-lede").textContent = `All ${SE.rounds} Grands Prix of ${SE.season} replayed with the seats swapped (sprints not included). Range = the middle 80% of simulated seasons.`;
+    let h = `<thead><tr><th>Driver</th><th>Car</th><th>Points</th><th>Range</th><th>Wins</th><th>Most points</th></tr></thead><tbody>`;
+    SE.swaps.forEach(sw => [sw.a, sw.b].forEach(id => ["real", "swap"].forEach(sc => {
+      const x = sw.drivers[id][sc];
+      h += `<tr><td>${sc === "real" ? esc(nm(id)) : ""}</td><td${sc === "swap" ? ' class="win"' : ""}>${esc(x.team.replace(/_/g, " "))}</td><td>${Math.round(x.exp_points)}</td><td>${Math.round(x.p10)}–${Math.round(x.p90)}</td><td>${x.wins.toFixed(1)}</td><td>${pct(x.p_most)}</td></tr>`;
+    })));
+    $("season-table").innerHTML = h + "</tbody>";
+  }
+}
+
+// ---------- record
+function drawCalib() {
+  const box = $("calib"), W = box.clientWidth, H = box.clientHeight;
+  if (!W) return;
+  const pts = R.calibration[calEv], m = {l: 46, r: 16, t: 12, b: 34};
+  const X = v => m.l + v * (W - m.l - m.r), Y = v => H - m.b - v * (H - m.t - m.b);
+  let s = [0, .25, .5, .75, 1].map(v => `<line x1="${X(0)}" x2="${X(1)}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v * 100}%</text><text x="${X(v)}" y="${H - 12}" text-anchor="middle">${v * 100}%</text>`).join("");
+  s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="var(--dim)" stroke-dasharray="4 4"/>`;
+  s += `<text x="${X(.62)}" y="${Y(.62) + 18}">perfect</text>`;
+  const mx = Math.max(...pts.map(p => p.n));
+  s += `<polyline fill="none" stroke="var(--redhi)" stroke-width="2" points="${pts.map(p => `${X(p.pred)},${Y(p.obs)}`).join(" ")}"/>`;
+  s += pts.map(p => `<circle cx="${X(p.pred)}" cy="${Y(p.obs)}" r="${3 + 7 * Math.sqrt(p.n / mx)}" fill="var(--pink)" stroke="var(--panel)" stroke-width="2"><title>predicted ${pct(p.pred, 1)}, happened ${pct(p.obs, 1)} (${p.n})</title></circle>`).join("");
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Calibration chart">${s}</svg>`;
+}
+function renderRecord() {
+  const sc = R.scores, f = sc.final_post, g = sc.base_grid;
+  $("rec-title").textContent = `Beats "finish where you start" on every score`;
+  $("rec-lede").textContent = `Tested on ${R.n_races} races from 2023 to 2026, each predicted from earlier races only. The favourite won ${pct(R.fav_won)} of races when the model gave them ${pct(R.fav_p)} on average, so it is still a touch shy about favourites.`;
+  const rows = [["Winner (log loss)", "win_ll", 3], ["Podium (Brier)", "pod_brier", 4], ["Points (Brier)", "pts_brier", 4], ["Exact position (log loss)", "pos_ll", 2]];
+  $("rec-table").innerHTML = `<thead><tr><th>Score</th><th>Model</th><th>Grid order</th><th>Pre-quali</th></tr></thead><tbody>` +
+    rows.map(([l, k, d]) => `<tr><td>${l}</td><td class="win">${f[k].toFixed(d)}</td><td>${g[k].toFixed(d)}</td><td>${sc.final_pre[k].toFixed(d)}</td></tr>`).join("") + "</tbody>";
+  document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+    calEv = b.dataset.c; document.querySelectorAll("[data-c]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); drawCalib();
+  });
+  new ResizeObserver(drawCalib).observe($("calib"));
+  $("ribbon").innerHTML = R.races.map(r => {
+    const cls = r.winner === r.fav ? "w" : (r.winner_p >= 0.2 ? "c" : "");
+    return `<span class="${cls}" title="${r.season} ${esc(r.race)}: favourite ${esc(r.fav)} ${pct(r.fav_p)}, winner ${esc(r.winner)} ${pct(r.winner_p || 0)}"></span>`;
+  }).join("");
+  const won = R.races.filter(r => r.winner === r.fav).length;
+  $("rib-title").textContent = `The favourite won ${won} of ${R.races.length} races`;
+  const miss = [...R.races].sort((a, b) => (a.winner_p || 0) - (b.winner_p || 0))[0];
+  $("rib-note").textContent = `One square per race, 2023 to 2026, after qualifying. Biggest shock: ${miss.season} ${miss.race}, won by a driver the model gave ${pct(miss.winner_p, 1)}.`;
+}
+
+// ---------- load
+const get = n => fetch(`data/${n}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+Promise.all(["forecast", "cards", "swaps", "seasons", "record"].map(get)).then(([f, c, s, se, r]) => {
+  F = f; C = c; S = s; SE = se; R = r;
+  if (F) renderRace(); else $("race-kicker").textContent = "No forecast found.";
+  if (C) setupCards();
+  if (S && F) setupSwap(); else $("sw-out").innerHTML = `<p class="lede">Swap simulations are still being prepared.</p>`;
+  if (R) renderRecord();
+  show();
+});
+}
+</script>

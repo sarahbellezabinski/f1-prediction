@@ -1,0 +1,178 @@
+"""Export model output as JSON for the app prototype (app/data/).
+
+  forecast.json  latest stored forecast for the next race (f1model.forecast)
+  cards.json     driver cards for the current grid + overall weights
+  swaps.json     every pairwise seat swap for the next race (single-race sims)
+  seasons.json   a few featured whole-season swaps
+  record.json    Step 6 backtest scores, calibration, favourites
+
+usage: python -m scripts.export_app [--sims N] [--season-sims N] [--no-swaps]
+"""
+import itertools
+import json
+import sys
+import time
+
+import numpy as np
+import pandas as pd
+
+from f1model import backtest as B
+from f1model import forecast as F
+from f1model import sim as SIM
+from f1model import swap as W
+from f1model.db import ROOT, connect
+
+OUT = ROOT / "app" / "data"
+TEAM_SHORT = {"mercedes": "Mercedes", "mclaren": "McLaren", "red_bull": "Red Bull",
+              "ferrari": "Ferrari", "rb": "Racing Bulls", "alpine": "Alpine", "haas": "Haas",
+              "audi": "Audi", "williams": "Williams", "aston_martin": "Aston Martin",
+              "cadillac": "Cadillac"}
+SKILLS = ["quali_pace", "race_pace", "tyre_mgmt", "attack", "defence", "wet", "racecraft"]
+FEATURED = [("max_verstappen", "russell"), ("norris", "leclerc"), ("hamilton", "antonelli")]
+
+
+def r3(x):
+    return float(np.round(x, 4))
+
+
+def drivers(con):
+    d = pd.read_sql_query("SELECT driver_id, code, given_name, family_name FROM drivers", con)
+    return d.set_index("driver_id")
+
+
+def next_race(con):
+    return con.execute("""SELECT season, round, race_name, date, circuit_id FROM races r
+        WHERE NOT EXISTS (SELECT 1 FROM results x WHERE x.season=r.season AND x.round=r.round
+                          AND x.session_type='race') ORDER BY season, round LIMIT 1""").fetchone()
+
+
+def export_forecast(con, D, race):
+    s, r, name, day, cid = race
+    f = F.latest(con, s, r)
+    if f.empty:
+        f = F.forecast(con, s, r, pre=True)
+    tt = con.execute("SELECT track_type FROM track_features WHERE circuit_id=?", (cid,)).fetchone()
+    rows = []
+    for x in f.sort_values("p_win", ascending=False).itertuples():
+        rows.append(dict(id=x.driver_id, code=D.code[x.driver_id], name=D.family_name[x.driver_id],
+                         first=D.given_name[x.driver_id], team=TEAM_SHORT.get(x.team, x.team),
+                         win=r3(x.p_win), podium=r3(x.p_pod), points=r3(x.p_pts),
+                         exp_points=r3(x.exp_pts), dist=[r3(v) for v in json.loads(x.dist)]))
+    return dict(season=s, round=r, race=name, date=day, circuit=cid,
+                track_type=tt[0] if tt else None, stage=f.stage.iloc[0], made_at=f.made_at.iloc[0],
+                rain=r3(f.rain_prob.iloc[0]), rain_source=f.rain_source.iloc[0], drivers=rows)
+
+
+def export_cards(con, D, race):
+    c = pd.read_sql_query("SELECT * FROM driver_cards", con)
+    w = pd.read_sql_query("SELECT skill, weight FROM driver_card_weights", con)
+    grid = SIM.entries_for(con, race[0], race[1])
+    starts = pd.read_sql_query("""SELECT driver_id, COUNT(*) n FROM results WHERE session_type='race'
+        AND season=? GROUP BY 1""", con, params=(race[0],)).set_index("driver_id").n
+    out = []
+    for d, team in zip(grid.driver_id, grid.constructor_id):
+        g = c[c.driver_id == d].set_index("skill")
+        if g.empty:
+            continue
+        out.append(dict(id=d, code=D.code[d], name=D.family_name[d], first=D.given_name[d],
+                        team=TEAM_SHORT.get(team, team), starts=int(starts.get(d, 0)),
+                        overall=int(g.rating["overall"]), overall_conf=g.confidence["overall"],
+                        skills={k: dict(r=int(g.rating[k]), lo=int(g.lo[k]), hi=int(g.hi[k]),
+                                        conf=g.confidence[k]) for k in SKILLS}))
+    out.sort(key=lambda x: -x["overall"])
+    return dict(weights={k: r3(v) for k, v in zip(w.skill, w.weight)}, drivers=out)
+
+
+def summ(pos, i):
+    p = pos[:, i]
+    return dict(win=r3((p == 1).mean()), podium=r3((p <= 3).mean()), points=r3((p <= 10).mean()),
+                exp_points=r3(SIM.POINTS[p - 1].mean()), avg_pos=r3(p.mean()))
+
+
+def export_swaps(con, D, race, n):
+    s, r = race[0], race[1]
+    ctx = W.full_context(con)
+    e = SIM.entries_for(con, s, r)
+    ids = list(e.driver_id)
+    sims = W.simulate_rounds(con, ctx, s, [r], [], n_sims=n)["real"][r]
+    real = {d: summ(sims[2], sims[0].index(d)) for d in ids}
+    pairs = {}
+    t0 = time.time()
+    for a, b in itertools.combinations(ids, 2):
+        if e.constructor_id[e.driver_id == a].iloc[0] == e.constructor_id[e.driver_id == b].iloc[0]:
+            continue                                    # teammates: same car
+        sw = W.simulate_rounds(con, ctx, s, [r], [("swap", a, b)], n_sims=n)["swap"][r]
+        pairs[f"{a}|{b}"] = {a: summ(sw[2], sw[0].index(a)), b: summ(sw[2], sw[0].index(b))}
+    print(f"  {len(pairs)} swaps in {time.time() - t0:.0f}s", flush=True)
+    return dict(season=s, round=r, race=race[2], sims=n, real=real, swaps=pairs,
+                teams={d: TEAM_SHORT.get(t, t) for d, t in zip(e.driver_id, e.constructor_id)})
+
+
+def export_seasons(con, n):
+    ctx = W.full_context(con)
+    season = con.execute("SELECT MAX(season) FROM results").fetchone()[0]
+    rounds = [x for (x,) in con.execute("SELECT round FROM races WHERE season=? ORDER BY round", (season,))]
+    out = []
+    for a, b in FEATURED:
+        sims = W.simulate_rounds(con, ctx, season, rounds, [("swap", a, b)], n_sims=n)
+        t = W.season_table(sims, {a, b})
+        rec = {}
+        for x in t.itertuples():
+            rec.setdefault(x.driver_id, {})[x.scenario] = dict(
+                team=x.team, exp_points=r3(x.exp_points), p10=r3(x.p10), p90=r3(x.p90),
+                wins=r3(x.wins), podiums=r3(x.podiums), p_most=r3(x.p_most_points))
+        out.append(dict(a=a, b=b, drivers=rec))
+        print(f"  season swap {a}<->{b} done", flush=True)
+    return dict(season=season, rounds=len(rounds), sims=n, swaps=out)
+
+
+def export_record(con):
+    d = B.load_preds(con)
+    sc = B.score(d)
+    keep = ["final_post", "base_grid", "final_pre", "base_lastrace"]
+    scores = {m: {k: r3(v) for k, v in sc.loc[m].items()} for m in keep}
+    by_season = {}
+    for s in sorted(d.season.unique()):
+        x = B.score(d[d.season == s])
+        by_season[int(s)] = {m: {k: r3(x.loc[m, k]) for k in ("win_ll", "pod_brier", "pts_brier")}
+                             for m in ("final_post", "base_grid")}
+    calib = {}
+    for ev in ("win", "pod", "pts"):
+        t = B.calibration(d, "final_post", ev)
+        calib[ev] = [dict(n=int(z.n), pred=r3(z.pred), obs=r3(z.obs)) for z in t.itertuples()]
+    f = d[d.model == "final_post"]
+    fav = f.loc[f.groupby(["season", "round"]).p_win.idxmax()]
+    names = dict(con.execute("SELECT season || '-' || round, race_name FROM races").fetchall())
+    races = []
+    for z in fav.itertuples():
+        w = f[(f.season == z.season) & (f["round"] == z.round) & (f.finish == 1)]
+        races.append(dict(season=int(z.season), round=int(z.round),
+                          race=names.get(f"{z.season}-{z.round}", ""),
+                          fav=z.driver_id, fav_p=r3(z.p_win),
+                          winner=w.driver_id.iloc[0] if len(w) else None,
+                          winner_p=r3(w.p_win.iloc[0]) if len(w) else None))
+    return dict(n_races=int(d[["season", "round"]].drop_duplicates().shape[0]),
+                scores=scores, by_season=by_season, calibration=calib,
+                fav_won=r3((fav.finish == 1).mean()), fav_p=r3(fav.p_win.mean()), races=races)
+
+
+def main(a):
+    con = connect()
+    OUT.mkdir(parents=True, exist_ok=True)
+    n = int(a[a.index("--sims") + 1]) if "--sims" in a else 2000
+    ns = int(a[a.index("--season-sims") + 1]) if "--season-sims" in a else 1000
+    D = drivers(con)
+    race = next_race(con)
+    D.loc["_"] = ["", "", ""]
+    out = {"forecast": export_forecast(con, D, race), "cards": export_cards(con, D, race),
+           "record": export_record(con)}
+    if "--no-swaps" not in a:
+        out["swaps"] = export_swaps(con, D, race, n)
+        out["seasons"] = export_seasons(con, ns)
+    for k, v in out.items():
+        (OUT / f"{k}.json").write_text(json.dumps(v, separators=(",", ":")))
+        print(f"wrote app/data/{k}.json ({(OUT / f'{k}.json').stat().st_size // 1024} KB)")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
