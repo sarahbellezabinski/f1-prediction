@@ -178,7 +178,8 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Design (user's own style, dark variant of their learning-site brief): charcoal ground, ivory text, cherry red #A52D39 + ballet pink #F1DCE0, Fraunces / DM Sans / JetBrains Mono, timing-label tabs, podium graphic, once-only animations, motion toggle + prefers-reduced-motion. No F1/team logos (personal, unaffiliated).
 - Tabs: Race (next-race forecast, podium, timing tower, finishing distribution), Cards (2026 grid cards + compare), Swap (all ~220 non-teammate seat swaps for the next race, 2,000 sims each, + 3 featured season swaps), Record (Step 6 scores, calibration, favourite ribbon).
 - Refresh data: `python -m scripts.export_app [--sims 2000 --season-sims 1000]` (~10 min with swaps; `--no-swaps` for forecast/cards/record only), then republish.
-- Future: installable web app (PWA) for phone, small server for live swaps, scheduled refresh after each race; public version needs original branding only.
+- PUBLIC installable app (user approved, user enabled Pages in Settings 2026-11-30): https://sarahbellezabinski.github.io/f1-prediction/ served from branch `claude/bold-noether-nyq3yh` folder `/docs` (switch to `main` in Settings > Pages if the branch is merged). Built by `python -m scripts.build_site` (wraps app/index.html, manifest, network-first service worker, icons from `node scripts/render_icons.js`). Update = export_app -> build_site -> commit + push; installed apps pick it up on next open (no reinstall). Pages API and github.io are not reachable from the cloud session (proxy 403) -> user verifies the live site.
+- Future: small server for live swaps, scheduled refresh after each race.
 
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
