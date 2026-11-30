@@ -51,6 +51,8 @@ DIRTY_AIR = 0.10
 DIRTY_AIR_GAP = 2.0
 WET_NOISE_MULT = 2.0
 PIT_SD = 0.09            # sd of pit timing as a share of race distance
+PIT_SD_TOP, PIT_TOP_GRID = 0.06, 6   # front-runners' stops are tighter (real 2022-26: sd 0.058 top-6 vs 0.10 all)
+PACE_SCALE = 1.0         # diagnostic: scales pace uncertainty
 LAP1_CRASH_SHARE = 0.25  # share of a driver's race crash risk that falls on lap 1
 
 
@@ -83,6 +85,7 @@ class Context:
     mech_rate: dict = field(default_factory=dict)
     mech_default: float = 0.05
     tracks: dict = field(default_factory=dict)
+    lap1_gaps: dict = field(default_factory=dict)   # position -> historical gaps to car ahead after lap 1
 
 
 def build_context(con, until, verbose=False) -> Context:
@@ -141,7 +144,21 @@ def build_context(con, until, verbose=False) -> Context:
     ctx.mech_default = league
     ctx.mech_rate = ((obs.reindex(exp.index).fillna(0) + k * league) / (exp + k)).to_dict()
     ctx.tracks = track_table(con, until)
+    ctx.lap1_gaps = lap1_gap_table(con, until)
     return ctx
+
+
+def lap1_gap_table(con, until):
+    """Gap (s) to the car ahead at the end of lap 1, by position, dry races 2022+."""
+    l = S._upto(pd.read_sql_query("""SELECT season, round, position, lap_end_time FROM ti_laps
+        WHERE session='R' AND lap=1 AND position IS NOT NULL AND season >= 2022""", con), until)
+    wet = P.wet_sessions(con)
+    l = l[[(s, r, "R") not in wet for s, r in zip(l.season, l["round"])]]
+    l = l.sort_values(["season", "round", "position"])
+    l["gap"] = l.groupby(["season", "round"]).lap_end_time.diff()
+    l = l[l.gap.between(0, 10)]
+    out = {int(k): g.gap.values for k, g in l.groupby("position") if len(g) >= 10}
+    return out
 
 
 def track_table(con, until):
@@ -284,7 +301,7 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
         qs = np.nan_to_num(np.asarray(rs.quali_surprise, float))
         mean = mean + QUALI_BETA * qs
         keep = np.sqrt(QUALI_VAR_KEEP)
-    pace = draw_relative(rng, mean, cov * keep ** 2, S_, day * keep)
+    pace = draw_relative(rng, mean, cov * (keep * PACE_SCALE) ** 2, S_, day * keep * PACE_SCALE)
     car_draw = pace                                   # used for the lap-1 car term
     wet = rng.random(S_) < rs.rain_prob
     wet_eff = np.array([ctx.wet.get(d, 0.0) for d in rs.drivers])
@@ -325,16 +342,25 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
     alive &= ~lap1_crash
     dnf_lap[lap1_crash] = 1
     order1 = score.argsort(axis=1).argsort(axis=1)                  # 0 = leader
-    cum = base * 1.06 + 0.45 * order1 + 0.05 * rng.standard_normal((S_, N))
+    # gaps to the car ahead after lap 1 resampled from history by position
+    gaps = np.zeros((S_, N))
+    for p in range(1, N):
+        pool = ctx.lap1_gaps.get(p + 1)
+        if pool is None:
+            pool = ctx.lap1_gaps[max(ctx.lap1_gaps)] if ctx.lap1_gaps else np.array([0.45])
+        gaps[:, p] = pool[rng.integers(0, len(pool), S_)]
+    cum_by_pos = base * 1.06 + np.cumsum(gaps, axis=1)
+    cum = np.take_along_axis(cum_by_pos, order1, axis=1)
 
     # ---- strategy
     stops = tr["stops"]
+    psd = np.where(grid <= PIT_TOP_GRID, PIT_SD_TOP, PIT_SD)
     if stops <= 1:
-        pit1 = np.clip(np.round(nlaps * rng.normal(0.45, PIT_SD, (S_, N))), 3, nlaps - 3)
+        pit1 = np.clip(np.round(nlaps * rng.normal(0.45, psd)), 3, nlaps - 3)
         pit_laps = [pit1]
     else:
         fr_ = np.linspace(0, 1, stops + 2)[1:-1]
-        pit_laps = [np.clip(np.round(nlaps * rng.normal(f, PIT_SD * 0.67, (S_, N))), 3, nlaps - 3)
+        pit_laps = [np.clip(np.round(nlaps * rng.normal(f, psd * 0.67)), 3, nlaps - 3)
                     for f in fr_]
     pits_done = np.zeros((S_, N), int)
     pitted_last = np.zeros((S_, N), bool)
@@ -448,6 +474,9 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
                 opps += close
                 ordered_new[:, p], ordered_new[:, p - 1] = na, nd
                 passes += success
+                if p == 1:
+                    trace["lead_pass"] = trace.get("lead_pass", 0) + success
+                    trace["lead_opp"] = trace.get("lead_opp", 0) + close
             np.put_along_axis(new, order, ordered_new, axis=1)
         # safety car: bunch the field at the start of the SC period
         if sc_begin.any():
@@ -466,6 +495,7 @@ def simulate(ctx: Context, rs: RaceSetup, n_sims=10000, seed=0, return_raw=False
         dnf_lap[out] = lap
         alive &= ~out
         cum = np.where(alive, new, cum)
+        trace.setdefault("leader", []).append(np.where(alive, cum, np.inf).argmin(axis=1))
         if lap in (5, 10):
             g, ld = _lead_gap(cum, alive)
             trace[f"gap{lap}"] = g
