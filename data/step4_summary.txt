@@ -1,0 +1,82 @@
+=== Overall weights (PROVISIONAL, final weights come from the Step 6 backtest) ===
+  Quali 0.16, Race pace 0.41, Tyres 0.00, Attack 0.07, Defence 0.00, Wet 0.15, Awareness 0.09, Race craft 0.12
+
+=== 2026 grid driver cards (rating 50-99; ~ = medium confidence, ? = low) ===
+            starts'26              team OVERALL Quali Race pace Tyres Attack Defence  Wet Awareness Race craft
+name                                                                                                          
+Verstappen         22          Red Bull      99    99        99    71    99~     97~   89       92~         96
+Norris             22           McLaren     97~    97       97?   83~    79~     81~   94        99         81
+Leclerc            22           Ferrari      96    92       88~    68    94~     58~   96       97~         97
+Sainz              22          Williams      94    94       92~   91~    89~     91~   97       66~         91
+Alonso             22      Aston Martin      92    91       84?   99~    70~     52~   99       89~         84
+Gasly              22    Alpine F1 Team      91    88       96~   66~    65~      79   70       94~         76
+Piastri            22           McLaren     89~    89       91?   79~    96~     94~  68~       70~         89
+Hamilton           22           Ferrari      88    84       79~    70    92~     66~   74       96~         92
+Bearman            22      Haas F1 Team      86    79        89   96?    78~     92~   88       61?         79
+Albon              22          Williams      84    70       86~   73~    91~      76   91       74~         74
+Hülkenberg         22              Audi      81    86       78~   86~    88~     55~   86       79~         55
+Ocon               18      Haas F1 Team      79    63        73   63~    76~      61   73       84~         94
+Hadjar             19          Red Bull      78    96        94   89~    50~     50~  60~       68?         57
+Lawson             22          Red Bull      76    74        68   76~    84~     70~   81       60?         86
+Russell            22          Mercedes      74    73       63~   65~    86~     88~   76       83~         70
+Antonelli          22          Mercedes      71    78       76~   97~    83~     99?  52~       76?         65
+Colapinto          22    Alpine F1 Team      70    60       81~   60~    71~     78~  63~       53?         88
+Bortoleto          22              Audi      66    76       65~   52?    52~     63~  83~       88?         50
+Pérez              22  Cadillac F1 Team      65    83       74~   58~    74~     89~   53       50?         71
+Lindblad           22        RB F1 Team      61    81        61   55?    97?     96?  50~       71?        78~
+Stroll             22      Aston Martin     60~    57       60?   57~    81~     83~   84       52?         68
+Hirakawa            1      Haas F1 Team     59~   50?       59?   79?    57?     79?  75~       77?        66?
+Tsunoda             3        RB F1 Team      58    65       58~   94~    53~     74~   57       55?         66
+Bottas             22  Cadillac F1 Team      55    61       53~   53~    57~     57~   79       81~         52
+Camara              3      Haas F1 Team     54~   67?       58~   62?    73?     58?  50?       81?        57?
+
+=== Confidence mix per skill (2026 grid) ===
+confidence  High  Medium  Low
+skill                        
+overall       20       5    0
+quali_pace    23       0    2
+race_pace      6      14    5
+tyre_mgmt      3      17    5
+attack         0      22    3
+defence        3      18    4
+wet           17       7    1
+awareness      1      12   12
+racecraft     22       1    2
+
+=== Full detail: rating [range] confidence, evidence n ===
+Verstappen   OVERALL 99 [98-99] H | Quali 99 [98-99] H | Race pace 99 [98-99] H | Tyres 71 [56-97] H | Attack 99 [98-99] M | Defence 97 [83-99] M | Wet 89 [76-97] H | Awareness 92 [60-99] M | Race craft 96 [89-99] H
+Norris       OVERALL 97 [93-99] M | Quali 97 [91-98] H | Race pace 97 [87-99] L | Tyres 83 [59-99] M | Attack 79 [61-98] M | Defence 81 [58-94] M | Wet 94 [76-98] H | Awareness 99 [84-99] H | Race craft 81 [66-91] H
+Leclerc      OVERALL 96 [87-97] H | Quali 92 [79-97] H | Race pace 88 [62-97] M | Tyres 68 [54-96] H | Attack 94 [76-98] M | Defence 58 [50-76] M | Wet 96 [81-97] H | Awareness 97 [76-99] M | Race craft 97 [89-99] H
+Sainz        OVERALL 94 [86-97] H | Quali 94 [87-98] H | Race pace 92 [68-97] M | Tyres 91 [64-99] M | Attack 89 [71-98] M | Defence 91 [75-99] M | Wet 97 [96-99] H | Awareness 66 [51-97] M | Race craft 91 [80-98] H
+Alonso       OVERALL 92 [81-97] H | Quali 91 [74-97] H | Race pace 84 [59-97] L | Tyres 99 [81-99] M | Attack 70 [53-89] M | Defence 52 [50-62] M | Wet 99 [97-99] H | Awareness 89 [59-99] M | Race craft 84 [67-92] H
+Gasly        OVERALL 91 [82-97] H | Quali 88 [74-95] H | Race pace 96 [83-98] M | Tyres 66 [53-96] M | Attack 65 [53-81] M | Defence 79 [61-92] H | Wet 70 [62-82] H | Awareness 94 [63-99] M | Race craft 76 [65-89] H
+Piastri      OVERALL 89 [75-97] M | Quali 89 [70-97] H | Race pace 91 [61-98] L | Tyres 79 [56-99] M | Attack 96 [76-99] M | Defence 94 [76-99] M | Wet 68 [57-88] M | Awareness 70 [50-98] M | Race craft 89 [74-98] H
+Hamilton     OVERALL 88 [75-96] H | Quali 84 [69-93] H | Race pace 79 [59-95] M | Tyres 70 [55-96] H | Attack 92 [75-98] M | Defence 66 [54-86] M | Wet 74 [63-84] H | Awareness 96 [67-99] M | Race craft 92 [86-99] H
+Bearman      OVERALL 86 [75-94] H | Quali 79 [67-93] H | Race pace 89 [71-97] H | Tyres 96 [63-99] L | Attack 78 [55-97] M | Defence 92 [74-99] M | Wet 88 [73-97] H | Awareness 61 [50-97] L | Race craft 79 [65-91] H
+Albon        OVERALL 84 [73-94] H | Quali 70 [63-87] H | Race pace 86 [60-96] M | Tyres 73 [56-98] M | Attack 91 [74-98] M | Defence 76 [60-92] H | Wet 91 [76-97] H | Awareness 74 [51-98] M | Race craft 74 [65-89] H
+Hülkenberg   OVERALL 81 [62-89] H | Quali 86 [68-94] H | Race pace 78 [58-95] M | Tyres 86 [61-99] M | Attack 88 [69-98] M | Defence 55 [50-68] M | Wet 86 [73-97] H | Awareness 79 [54-99] M | Race craft 55 [51-58] H
+Ocon         OVERALL 79 [67-88] H | Quali 63 [58-69] H | Race pace 73 [58-94] H | Tyres 63 [52-87] M | Attack 76 [57-95] M | Defence 61 [52-81] H | Wet 73 [63-83] H | Awareness 84 [57-99] M | Race craft 94 [88-99] H
+Hadjar       OVERALL 78 [64-89] H | Quali 96 [90-98] H | Race pace 94 [72-97] H | Tyres 89 [62-99] M | Attack 50 [50-59] M | Defence 50 [50-61] M | Wet 60 [51-75] M | Awareness 68 [50-99] L | Race craft 57 [50-63] H
+Lawson       OVERALL 76 [62-87] H | Quali 74 [64-90] H | Race pace 68 [57-87] H | Tyres 76 [56-99] M | Attack 84 [62-98] M | Defence 70 [55-89] M | Wet 81 [64-96] H | Awareness 60 [50-96] L | Race craft 86 [66-94] H
+Russell      OVERALL 74 [60-88] H | Quali 73 [63-90] H | Race pace 63 [55-90] M | Tyres 65 [53-95] M | Attack 86 [69-98] M | Defence 88 [69-99] M | Wet 76 [64-93] H | Awareness 83 [57-99] M | Race craft 70 [62-87] H
+Antonelli    OVERALL 71 [59-84] H | Quali 78 [64-92] H | Race pace 76 [57-95] M | Tyres 97 [65-99] M | Attack 83 [62-98] M | Defence 99 [82-99] L | Wet 52 [50-63] M | Awareness 76 [51-99] L | Race craft 65 [57-78] H
+Colapinto    OVERALL 70 [59-83] H | Quali 60 [56-68] H | Race pace 81 [59-96] M | Tyres 60 [51-85] M | Attack 71 [53-94] M | Defence 78 [58-93] M | Wet 63 [52-75] M | Awareness 53 [50-85] L | Race craft 88 [66-95] H
+Bortoleto    OVERALL 66 [58-82] H | Quali 76 [64-92] H | Race pace 65 [56-89] M | Tyres 52 [50-64] L | Attack 52 [50-63] M | Defence 63 [51-87] M | Wet 83 [64-97] M | Awareness 88 [57-99] L | Race craft 50 [50-56] H
+Pérez        OVERALL 65 [58-82] H | Quali 83 [68-93] H | Race pace 74 [57-95] M | Tyres 58 [52-77] M | Attack 74 [54-93] M | Defence 89 [69-99] M | Wet 53 [51-58] H | Awareness 50 [50-76] L | Race craft 71 [63-88] H
+Lindblad     OVERALL 61 [56-76] H | Quali 81 [67-93] H | Race pace 61 [56-84] H | Tyres 55 [51-84] L | Attack 97 [75-99] L | Defence 96 [81-99] L | Wet 50 [50-51] M | Awareness 71 [50-99] L | Race craft 78 [62-92] M
+Stroll       OVERALL 60 [54-81] M | Quali 57 [51-62] H | Race pace 60 [50-89] L | Tyres 57 [51-77] M | Attack 81 [63-98] M | Defence 83 [63-95] M | Wet 84 [72-97] H | Awareness 52 [50-80] L | Race craft 68 [62-84] H
+Hirakawa     OVERALL 59 [50-74] M | Quali 50 [50-57] L | Race pace 59 [50-89] L | Tyres 79 [52-99] L | Attack 57 [50-88] L | Defence 79 [53-99] L | Wet 75 [57-96] M | Awareness 77 [50-99] L | Race craft 66 [53-92] L
+Tsunoda      OVERALL 58 [50-62] H | Quali 65 [59-77] H | Race pace 58 [50-73] M | Tyres 94 [64-99] M | Attack 53 [50-73] M | Defence 74 [58-91] M | Wet 57 [51-64] H | Awareness 55 [50-88] L | Race craft 66 [58-87] H
+Bottas       OVERALL 55 [50-60] H | Quali 61 [56-68] H | Race pace 53 [50-62] M | Tyres 53 [51-70] M | Attack 57 [50-78] M | Defence 57 [50-71] M | Wet 79 [64-96] H | Awareness 81 [55-99] M | Race craft 52 [50-56] H
+Camara       OVERALL 54 [50-60] M | Quali 67 [53-94] L | Race pace 58 [50-80] M | Tyres 62 [50-99] L | Attack 73 [50-98] L | Defence 58 [50-84] L | Wet 50 [50-50] L | Awareness 81 [50-99] L | Race craft 57 [50-73] L
+
+=== All-population top 5 per skill (drivers with >=10 starts 2022-26) ===
+  OVERALL    Verstappen 99, Norris 97, Leclerc 96, Sainz 94, Alonso 92
+  Quali      Verstappen 99, Norris 97, Hadjar 96, Sainz 94, Leclerc 92
+  Race pace  Verstappen 99, Norris 97, Gasly 96, Hadjar 94, Sainz 92
+  Tyres      Alonso 99, Antonelli 97, Bearman 96, Tsunoda 94, Ricciardo 92
+  Attack     Verstappen 99, Lindblad 97, Piastri 96, Leclerc 94, Hamilton 92
+  Defence    Antonelli 99, Verstappen 97, Lindblad 96, Piastri 94, Bearman 92
+  Wet        Alonso 99, Sainz 97, Leclerc 96, Norris 94, Vettel 92
+  Awareness  Norris 99, Leclerc 97, Hamilton 96, Gasly 94, Verstappen 92
+  Race craft Magnussen 99, Leclerc 97, Verstappen 96, Ocon 94, Hamilton 92

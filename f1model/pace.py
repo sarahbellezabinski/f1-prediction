@@ -124,12 +124,14 @@ def build_quali_obs(con, until=None) -> pd.DataFrame:
 FUEL_PER_LAP = -0.060   # from estimate_fuel(): median of 99 races 2022-26
 
 
-def stage1_race(laps: pd.DataFrame, fuel: float | None = FUEL_PER_LAP) -> pd.DataFrame:
-    """Fuel/tyre corrected race pace per driver for one race or sprint.
-    fuel=None estimates the fuel slope (used only by estimate_fuel)."""
+def clean_race_laps(laps: pd.DataFrame, fuel: float | None = FUEL_PER_LAP,
+                    min_gap: float = 2.0) -> pd.DataFrame | None:
+    """Clean-air, green-flag, no-pit, dry-tyre laps of one race/sprint, with
+    y = 100*ln(lap time) fuel-corrected. Shared by Step 3 (race pace) and
+    Step 4 (tyre management). Returns None if too few laps."""
     laps = laps.sort_values(["driver_id", "lap"])
     if len(laps) < 50:
-        return pd.DataFrame()
+        return None
     # gap to car ahead at the start of this lap = end of previous lap
     end = laps.pivot_table(index="lap", columns="driver_id", values="lap_end_time")
     pos = laps.pivot_table(index="lap", columns="driver_id", values="position")
@@ -145,10 +147,10 @@ def stage1_race(laps: pd.DataFrame, fuel: float | None = FUEL_PER_LAP) -> pd.Dat
     laps["prev_green"] = laps.groupby("driver_id").green.shift(1).fillna(False).astype(bool)
     ok = ((laps.lap >= 2) & laps.green & laps.prev_green & ~laps.pit
           & laps.lap_time.notna() & laps.compound.isin(["SOFT", "MEDIUM", "HARD"])
-          & (laps.gap_ahead.isna() | (laps.gap_ahead >= 2.0)) & laps.tyre_life.notna())
+          & (laps.gap_ahead.isna() | (laps.gap_ahead >= min_gap)) & laps.tyre_life.notna())
     c = laps[ok].copy()
     if len(c) < 50:
-        return pd.DataFrame()
+        return None
     c = c[c.lap_time < 1.05 * c.lap_time.median()]
     # a compound run by only 1-2 drivers is collinear with those drivers
     users = c.groupby("compound").driver_id.nunique()
@@ -156,6 +158,15 @@ def stage1_race(laps: pd.DataFrame, fuel: float | None = FUEL_PER_LAP) -> pd.Dat
     c["y"] = 100 * np.log(c.lap_time)
     if fuel is not None:
         c["y"] = c.y - fuel * c.lap          # remove fuel burn / track evolution
+    return c
+
+
+def stage1_race(laps: pd.DataFrame, fuel: float | None = FUEL_PER_LAP) -> pd.DataFrame:
+    """Fuel/tyre corrected race pace per driver for one race or sprint.
+    fuel=None estimates the fuel slope (used only by estimate_fuel)."""
+    c = clean_race_laps(laps, fuel)
+    if c is None:
+        return pd.DataFrame()
     n = c.groupby("driver_id").size()
     c = c[c.driver_id.isin(n[n >= 5].index)]
     if c.driver_id.nunique() < 6:
@@ -191,7 +202,7 @@ def stage1_race(laps: pd.DataFrame, fuel: float | None = FUEL_PER_LAP) -> pd.Dat
 def _race_laps(con):
     return pd.read_sql_query("""
         SELECT season, round, session, driver_id, lap, lap_time, position, lap_end_time,
-               compound, tyre_life, track_status,
+               compound, tyre_life, stint, track_status,
                (pit_in_time IS NOT NULL OR pit_out_time IS NOT NULL) AS pit
         FROM ti_laps WHERE session IN ('R','S') AND driver_id IS NOT NULL""", con
     ).assign(pit=lambda d: d.pit.astype(bool))

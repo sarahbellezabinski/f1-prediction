@@ -105,6 +105,17 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Overtaking difficulty still fitted on 2022+ only (older cars: much worse dirty air).
 - Pace: lineage force_india/racing_point->aston_martin, toro_rosso->rb, renault->alpine; reset_seasons=(2022, 2026). Driver skill step is small (quali 0.05/season), so historical ratings of veterans are smoothed toward their recent level.
 
+## Step 4 decisions / findings (driver cards)
+- Recency weighting for event-based skills: 0.5 ** ((latest season - season) / 2).
+- Quali/race pace = Step 3 latest-season driver skill. Tyres = per-stint deg slope (%/lap of tyre age, clean laps gap>=1.5 s), Gaussian model with race x compound FE + team-season (car) + driver.
+- Attack/defence: logistic pass model with attacker & defender driver effects AND attacker/defender car (team-season) effects. Without car terms, 2026 straight-line/energy deficits were blamed on drivers (Alonso passed 35% in the 2026 Aston). Driver prior sd 0.3 log-odds chosen by grouped 4-fold CV (0.2-0.35 best; driver effects do improve CV log loss vs none). Track/season/covariate terms get a wide N(0,5^2) prior.
+- Wet = wet gap to teammate minus usual dry gap (quali last common segment; race inter/wet laps same lap), Gaussian pairwise model, prior sd 0.3%.
+- Awareness = at-fault rate per km vs season average, Gamma(4,4) prior on rate ratio. Events = collision-type steward penalties (rcm) + 0.5 x P(crash) per DNF. P(crash) known for specific statuses; for 2023+ "Retired" a classifier trained on 2018-22 known DNFs (CV AUC 0.73). rcm penalty coverage is thinner in 2018-21. -> mostly Low confidence.
+- Race craft = lap-1 positions gained, FE grid slot + race, numeric car race pace, driver RE (prior sd 0.6 positions).
+- Ratings: percentile among drivers with >=10 race starts 2022-26 (31 drivers) -> 50..99. Range = rating at est +- 1 sd. Confidence = reliability 1 - sd^2/(var(est)+mean(sd^2)): High >= 0.6, Medium >= 0.3.
+- Overall weights PROVISIONAL (in-sample NNLS of teammate finish diff on skill diffs, R^2 0.10): race pace .41, quali .16, wet .15, race craft .12, awareness .09, attack .07, tyres 0, defence 0. Final weights from Step 6 backtest.
+- Surprises flagged to user: Alonso & Leclerc low defence (vs teammates), Antonelli/Lindblad very high attack/defence (low confidence), Hamilton wet only 74, Mercedes drivers low overall (Step 3 chain).
+
 ## Code layout
 - `f1model/db.py` — SQLite schema/connection (`data/f1.sqlite`).
 - `f1model/ingest_jolpica.py` — schedule, race/sprint results, quali, grid, status, pit stops (`--laps` also pulls Jolpica lap times; not needed). Cached in `cache/jolpica.sqlite`.
@@ -114,10 +125,14 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - `scripts/summarize_step2.py` — Step 2 report (`data/step2_summary.txt`).
 - `f1model/pace.py` — Step 3: observations, Gaussian car/driver model (`fit`, `fit_trimmed`, `predict` for leakage-free forecasts with `until=`), writes `car_strength`, `car_type_effect`, `driver_pace`.
 - `scripts/summarize_step3.py` — Step 3 report (`data/step3_summary.txt`).
+- `f1model/skills.py` — Step 4 skill estimates (`all_skills(con, until=)`), shared `gauss_effects` solver, crash classifier.
+- `f1model/cards.py` — Step 4 ratings/confidence/overall -> `driver_cards`, `driver_card_weights`.
+- `scripts/summarize_step4.py` — Step 4 report (`data/step4_summary.txt`).
 - `scripts/summarize_step1.py` — coverage / quality / cross-check report (output saved to `data/step1_summary.txt`).
-- Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking && python -m f1model.pace`.
+- Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking && python -m f1model.pace && python -m f1model.cards`.
 
 ## Progress log
 - Step 1 (data) DONE 2026-11-30, reviewed & confirmed (2026 lineup changes confirmed by user). 2022–2026 through Qatar 2026 (R22). Abu Dhabi (R23, 6 Dec) not yet run.
 - Step 2 (track types + overtaking difficulty) DONE 2026-11-30, reviewed.
-- Step 3 (core pace model) DONE 2026-11-30, awaiting review.
+- Step 3 (core pace model) DONE 2026-11-30, reviewed; then 2018-2021 added (see above).
+- Step 4 (driver cards) DONE 2026-11-30, awaiting review.

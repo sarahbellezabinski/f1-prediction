@@ -26,15 +26,15 @@ BAD_STATUS = set("4567")
 STANDARD = dict(gap=0.6, pace_delta=0.2, tyre_delta=0.0, season=2025, session="R")
 
 
-def load_laps(con):
+def load_laps(con, min_season: int = 2022):
     return pd.read_sql_query("""
-        SELECT l.season, l.round, l.session, r.circuit_id, l.driver_code, l.lap,
+        SELECT l.season, l.round, l.session, r.circuit_id, l.driver_code, l.driver_id, l.lap,
                l.position, l.lap_end_time, l.lap_time, l.tyre_life,
                l.pit_in_time IS NOT NULL AS pit_in, l.pit_out_time IS NOT NULL AS pit_out,
                l.track_status
         FROM ti_laps l JOIN races r USING (season, round)
         WHERE l.session IN ('R','S') AND l.driver_code IS NOT NULL
-          AND l.season >= 2022""", con)   # current car era only
+          AND l.season >= ?""", con, params=(min_season,))   # difficulty: current car era only
 
 
 def race_pace(g):
@@ -84,7 +84,8 @@ def opportunities(laps):
                 pa, pd_ = pace.get(a.driver_code), pace.get(d.driver_code)
                 out.append(dict(
                     season=season, round=rnd, session=sess, circuit_id=g.circuit_id.iloc[0],
-                    lap=L, attacker=a.driver_code, defender=d.driver_code, gap=gap,
+                    lap=L, attacker=a.driver_code, defender=d.driver_code,
+                    attacker_id=a.driver_id, defender_id=d.driver_id, gap=gap,
                     pace_delta=(pd_ - pa) / pd_ * 100 if pa and pd_ else np.nan,
                     tyre_delta=(d.tyre_life - a.tyre_life)
                     if pd.notna(a.tyre_life) and pd.notna(d.tyre_life) else np.nan,
