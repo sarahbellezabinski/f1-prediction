@@ -86,6 +86,7 @@ section[hidden]{display:none}
 .dist{display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:12px}
 .dist div{flex:1;background:var(--pink);border-radius:2px 2px 0 0;min-height:1px}
 .dist div.top{background:var(--redhi)}
+.dist div.act{background:var(--redhi);outline:2px solid var(--ink);outline-offset:1px}
 .axis{display:flex;gap:3px;font:400 11px "JetBrains Mono";color:var(--dim);margin-top:4px}
 .axis span{flex:1;text-align:center}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:18px}
@@ -588,7 +589,8 @@ addEventListener("hashchange", show);
 function drawPodium() {
   const box = $("podium"), W = box.clientWidth, H = box.clientHeight;
   if (!W) return;
-  const top = F.drivers.slice(0, 3), order = [1, 0, 2], hs = [0.42, 0.3, 0.22];
+  const recap = F.mode === "recap";
+  const top = recap ? [...F.drivers].filter(d => d.finish).sort((a, b) => a.finish - b.finish).slice(0, 3) : F.drivers.slice(0, 3), order = [1, 0, 2], hs = [0.42, 0.3, 0.22];
   const cw = Math.min(W / 3, 190), x0 = (W - 3 * cw) / 2;
   let s = "";
   order.forEach((k, j) => {
@@ -598,7 +600,7 @@ function drawPodium() {
       <rect x="${x + 4}" y="${y}" width="${cw - 8}" height="4" fill="var(--pink)" opacity="${k === 0 ? 1 : .45}"/>
       <text x="${x + cw / 2}" y="${y + h / 2 + 14}" text-anchor="middle" style="font:600 ${Math.min(42, cw / 3)}px JetBrains Mono;fill:var(--ink);stroke:none;opacity:.9">${k + 1}</text>
       <text x="${x + cw / 2}" y="${y - 58}" text-anchor="middle" style="font:600 ${Math.min(30, cw / 4)}px Fraunces;fill:var(--ink);stroke:none">${esc(d.code)}</text>
-      <text x="${x + cw / 2}" y="${y - 36}" text-anchor="middle" style="font:600 15px JetBrains Mono;fill:${k === 0 ? "var(--pink)" : "var(--soft)"};stroke:none">${pct(d.win)} win</text>
+      <text x="${x + cw / 2}" y="${y - 36}" text-anchor="middle" style="font:600 15px JetBrains Mono;fill:${k === 0 ? "var(--pink)" : "var(--soft)"};stroke:none">${recap ? "we said " + pct(d.win, d.win < 0.1 ? 1 : 0) : pct(d.win) + " win"}</text>
       <text x="${x + cw / 2}" y="${y - 16}" text-anchor="middle" style="font:13px DM Sans;fill:var(--dim);stroke:none">${esc(d.team)}</text></g>`;
   });
   // laurel-ish sparkle above P1
@@ -607,11 +609,12 @@ function drawPodium() {
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Podium of the three likeliest winners">${s}</svg>`;
 }
 function drawTower() {
-  const list = [...F.drivers].sort((a, b) => b[metric] - a[metric]);
+  const recap = F.mode === "recap";
+  const list = recap ? [...F.drivers].sort((a, b) => (a.finish || 99) - (b.finish || 99)) : [...F.drivers].sort((a, b) => b[metric] - a[metric]);
   const mx = Math.max(...list.map(d => d[metric])) || 1;
   $("tower").innerHTML = list.map((d, i) => `<button class="row" type="button" data-id="${esc(d.id)}" aria-pressed="${d.id === sel}">
-    <span class="p">${i + 1}</span><span class="c">${esc(d.code)}</span>
-    <span class="n">${esc(d.name)}<small>${esc(d.team)}</small></span>
+    <span class="p">${recap ? "P" + (d.finish || "–") : i + 1}</span><span class="c">${esc(d.code)}</span>
+    <span class="n">${esc(d.name)}<small>${recap && d.grid ? "from P" + d.grid : esc(d.team)}</small></span>
     <span class="meter m"><i style="width:${(100 * d[metric] / mx).toFixed(1)}%;animation-delay:${i * 25}ms"></i></span>
     <span class="v">${pct(d[metric], d[metric] < 0.1 ? 1 : 0)}</span></button>`).join("");
   $("tower").querySelectorAll(".row").forEach(b => b.onclick = () => { sel = b.dataset.id; drawTower(); drawDist(); });
@@ -619,22 +622,36 @@ function drawTower() {
 function drawDist() {
   const d = F.drivers.find(x => x.id === sel) || F.drivers[0];
   const mx = Math.max(...d.dist), best = d.dist.indexOf(mx);
-  $("dist-title").textContent = `Where ${d.name} finishes`;
+  const recap = F.mode === "recap", fin = recap && d.finish ? d.finish - 1 : -1;
+  $("dist-title").textContent = recap ? `${d.name}: what we expected` : `Where ${d.name} finishes`;
   const top10 = d.dist.slice(0, 10).reduce((a, b) => a + b, 0);
-  $("dist-text").textContent = `Most likely P${best + 1} (${pct(mx)}). Points in ${pct(top10)} of simulations, ${d.exp_points.toFixed(1)} points on average. The long tail on the right is retirements.`;
-  $("dist").innerHTML = d.dist.map((v, i) => `<div class="${i === best ? "top" : ""}" style="height:${(100 * v / mx).toFixed(1)}%" title="P${i + 1}: ${pct(v, 1)}"></div>`).join("");
+  $("dist-text").textContent = recap
+    ? `Finished P${d.finish}${d.status && !/Finished|Lapped/.test(d.status) ? " (" + d.status + ")" : ""}. Before the weekend we gave that exact result ${pct(d.dist[fin] || 0, 1)}; our most likely was P${best + 1} (${pct(mx)}).`
+    : `Most likely P${best + 1} (${pct(mx)}). Points in ${pct(top10)} of simulations, ${d.exp_points.toFixed(1)} points on average. The long tail on the right is retirements.`;
+  $("dist").innerHTML = d.dist.map((v, i) => `<div class="${i === fin ? "act" : i === best && !recap ? "top" : ""}" style="height:${(100 * v / mx).toFixed(1)}%" title="P${i + 1}: ${pct(v, 1)}${i === fin ? " (actual)" : ""}"></div>`).join("");
   $("dist-axis").innerHTML = d.dist.map((_, i) => `<span>${(i % 2 === 0 || d.dist.length < 16) ? i + 1 : ""}</span>`).join("");
 }
 function renderRace() {
   const date = new Date(F.date + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
-  $("race-kicker").textContent = `ROUND ${F.round} / ${F.season}`;
-  $("race-title").textContent = F.race;
-  const fav = F.drivers[0];
-  $("race-facts").innerHTML = [
+  const recap = F.mode === "recap";
+  $("race-kicker").textContent = recap ? `ROUND ${F.round} / ${F.season} · RESULT · SEASON OVER` : `ROUND ${F.round} / ${F.season}`;
+  $("race-title").textContent = recap ? `${F.race}: how we did` : F.race;
+  const fav = [...F.drivers].sort((a, b) => b.win - a.win)[0];
+  const win = F.drivers.find(d => d.finish === 1) || fav;
+  $("race-facts").innerHTML = (recap ? [
+    [win.code + " won", `we gave ${pct(win.win)} (${[...F.drivers].sort((a, b) => b.win - a.win).indexOf(win) + 1}${["st", "nd", "rd"][[...F.drivers].sort((a, b) => b.win - a.win).indexOf(win)] || "th"} favourite)`],
+    [`${fav.code} P${fav.finish}`, `our favourite (${pct(fav.win)})`],
+    [`${[...F.drivers].sort((a, b) => b.podium - a.podium).slice(0, 3).filter(d => d.finish <= 3).length} of 3`, "predicted podium finishers on the podium"],
+    [date, F.stage === "pre" ? "forecast made before practice" : "forecast after qualifying"]
+  ] : [
     [date, "race day"], [F.stage === "pre" ? "Pre-quali" : "Post-quali", "forecast"],
     [pct(F.rain), "chance of rain"], [`${pct(fav.win)}`, `${fav.name} wins`]
-  ].map(([b, s]) => `<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
-  sel = fav.id; drawPodium(); drawTower(); drawDist();
+  ]).map(([b, s]) => `<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+  if (recap) {
+    document.querySelector("#t-race .panel .label").textContent = "Actual podium (our pre-race odds)";
+    document.querySelector("#t-race .controls .label").textContent = "Finishing order · our chance of";
+  }
+  sel = win.id; drawPodium(); drawTower(); drawDist();
   document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
     metric = b.dataset.m; document.querySelectorAll("[data-m]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); drawTower();
   });
