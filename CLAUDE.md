@@ -173,6 +173,13 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - App Tracks tab shows lap-time change F1-style (minus = quicker); Race/Quali switch.
 - Backtest tables: backtest_preds (current), backtest_preds_v1 (original), backtest_preds_v2 (with practice, before track terms).
 
+## Abu Dhabi 2026 (R23) review (ingested 2026-12-11)
+- BUG FIXED: Jolpica cache never expired, so a season refresh re-used old current-season pages (results/quali missing for new rounds). `ingest_jolpica.get` now force-refreshes the current season's schedule/results/sprint/qualifying pages.
+- Result: VER won from P4 (lap 57 of 58, 2-stop; VSC laps 37-39), PIA P2 from P5, ANT P3 from P2, RUS P4, HAD pole -> P8. Stored pre-weekend forecast: ANT 34% fav, VER 16% (3rd), PIA podium 22%; winner LL 1.83. Leak-free re-runs: + practice VER 20% (LL 1.59), post-quali ANT 44% / VER 13% (LL 2.06). VER's clean-air race pace was 0.26% slower than expected (won on strategy/track position); PIA -0.32% faster (signalled in practice -0.26 and quali -0.22); HAD quali surprise -0.50% but race pace +0.06 (quali shift overrated him).
+- Walk-forward context 2026_23 = ctx_full_2026_22 (copied). Backtest now 93 races: final_post win LL 1.036 vs grid 1.459; podium .0638 vs .0702; points .1413 vs .1634; position LL 2.498 vs 2.656.
+- Card weights after R23: quali .49, race .25, tyres .10, attack .08, wet .08.
+- App: when no race is left, export_app shows the last race as a RECAP (`mode: recap`): actual podium/finishing order with the latest forecast stored before race day.
+
 ## App prototype (after Step 8)
 - Private page "Paddock Predictor": https://claude.ai/artifact/GcNN7b6MHDaHxPGNo4ekGC (publish `app/index.html` with `app/data/*.json` as files to update the same URL).
 - Design (user's own style, dark variant of their learning-site brief): charcoal ground, ivory text, cherry red #A52D39 + ballet pink #F1DCE0, Fraunces / DM Sans / JetBrains Mono, timing-label tabs, podium graphic, once-only animations, motion toggle + prefers-reduced-motion. No F1/team logos (personal, unaffiliated).
@@ -201,7 +208,7 @@ Tool to put any driver in any car and simulate races or a full season, using the
 - Refresh after a new race: `python -m f1model.ingest_jolpica 2026 && python -m f1model.ingest_tracinginsights 2026`, then `python -m f1model.track_types && python -m f1model.overtaking && python -m f1model.pace && python -m f1model.cards`.
 
 ## Progress log
-- Step 1 (data) DONE 2026-11-30, reviewed & confirmed (2026 lineup changes confirmed by user). 2022–2026 through Qatar 2026 (R22). Abu Dhabi (R23, 6 Dec) not yet run.
+- Step 1 (data) DONE 2026-11-30, reviewed & confirmed (2026 lineup changes confirmed by user). 2026 season complete: Abu Dhabi (R23) ingested 2026-12-11.
 - Step 2 (track types + overtaking difficulty) DONE 2026-11-30, reviewed.
 - Step 3 (core pace model) DONE 2026-11-30, reviewed; then 2018-2021 added (see above).
 - Step 4 (driver cards) DONE 2026-11-30, reviewed (awareness removed; sector-line battles added).

@@ -28,14 +28,17 @@ _last = [0.0]
 
 def get(path: str, offset: int = 0) -> dict:
     url = f"{BASE}/{path}.json?limit={PAGE}&offset={offset}"
+    # the current season changes after every race: never trust its cached pages
+    # (per-round paths like 2026/23/pitstops are final once fetched and stay cached)
+    fresh = path in {f"{date.today().year}{x}" for x in ("", "/results", "/sprint", "/qualifying")}
     for attempt in range(8):
-        cached = session.cache.contains(url=url)
+        cached = (not fresh) and session.cache.contains(url=url)
         if not cached:
             wait = MIN_INTERVAL - (time.time() - _last[0])
             if wait > 0:
                 time.sleep(wait)
         try:
-            r = session.get(url, timeout=60)
+            r = session.get(url, timeout=60, force_refresh=fresh)
         except Exception as e:  # network hiccup
             print(f"  net error {e!r}, retry", flush=True)
             time.sleep(30 * (attempt + 1))

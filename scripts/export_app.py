@@ -47,24 +47,37 @@ def drivers(con):
 
 
 def next_race(con):
-    return con.execute("""SELECT season, round, race_name, date, circuit_id FROM races r
+    """(race, recap): the next race to forecast, or - once the season is over -
+    the last race run, shown as a recap of our pre-race forecast vs the result."""
+    nxt = con.execute("""SELECT season, round, race_name, date, circuit_id FROM races r
         WHERE NOT EXISTS (SELECT 1 FROM results x WHERE x.season=r.season AND x.round=r.round
                           AND x.session_type='race') ORDER BY season, round LIMIT 1""").fetchone()
+    if nxt:
+        return nxt, False
+    return con.execute("""SELECT r.season, r.round, r.race_name, r.date, r.circuit_id FROM races r
+        JOIN results x ON x.season=r.season AND x.round=r.round AND x.session_type='race'
+        ORDER BY r.season DESC, r.round DESC LIMIT 1""").fetchone(), True
 
 
-def export_forecast(con, D, race):
+def export_forecast(con, D, race, recap=False):
     s, r, name, day, cid = race
-    f = F.latest(con, s, r)
+    # recap: the latest forecast stored BEFORE race day (never one made afterwards)
+    f = F.latest(con, s, r, before=day if recap else None)
     if f.empty:
         f = F.forecast(con, s, r, pre=True)
+    res = pd.read_sql_query("""SELECT driver_id, grid, position_order, status FROM results
+        WHERE season=? AND round=? AND session_type='race'""", con, params=(s, r)).set_index("driver_id")
     tt = con.execute("SELECT track_type FROM track_features WHERE circuit_id=?", (cid,)).fetchone()
     rows = []
     for x in f.sort_values("p_win", ascending=False).itertuples():
         rows.append(dict(id=x.driver_id, code=D.code[x.driver_id], name=D.family_name[x.driver_id],
                          first=D.given_name[x.driver_id], team=TEAM_SHORT.get(x.team, x.team),
                          win=r3(x.p_win), podium=r3(x.p_pod), points=r3(x.p_pts),
-                         exp_points=r3(x.exp_pts), dist=[r3(v) for v in json.loads(x.dist)]))
-    return dict(season=s, round=r, race=name, date=day, circuit=cid,
+                         exp_points=r3(x.exp_pts), dist=[r3(v) for v in json.loads(x.dist)],
+                         finish=int(res.position_order[x.driver_id]) if x.driver_id in res.index else None,
+                         grid=int(res.grid[x.driver_id]) if x.driver_id in res.index else None,
+                         status=res.status[x.driver_id] if x.driver_id in res.index else None))
+    return dict(season=s, round=r, race=name, date=day, circuit=cid, mode="recap" if recap else "forecast",
                 track_type=tt[0] if tt else None, stage=f.stage.iloc[0], made_at=f.made_at.iloc[0],
                 rain=r3(f.rain_prob.iloc[0]), rain_source=f.rain_source.iloc[0], drivers=rows)
 
@@ -221,9 +234,9 @@ def main(a):
     n = int(a[a.index("--sims") + 1]) if "--sims" in a else 2000
     ns = int(a[a.index("--season-sims") + 1]) if "--season-sims" in a else 1000
     D = drivers(con)
-    race = next_race(con)
+    race, recap = next_race(con)
     D.loc["_"] = ["", "", ""]
-    out = {"forecast": export_forecast(con, D, race), "cards": export_cards(con, D, race),
+    out = {"forecast": export_forecast(con, D, race, recap), "cards": export_cards(con, D, race),
            "record": export_record(con), "tracks": export_tracks(con, race)}
     if "--no-swaps" not in a:
         out["swaps"] = export_swaps(con, D, race, n)
